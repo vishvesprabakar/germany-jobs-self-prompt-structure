@@ -24,6 +24,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Stamp asset cache-busting version
+        run: |
+          SHORT_SHA="${GITHUB_SHA::8}"
+          sed -i "s/?v=2.0.0/?v=${SHORT_SHA}/g" public/index.html
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
