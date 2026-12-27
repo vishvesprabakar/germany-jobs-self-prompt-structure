@@ -214,6 +214,7 @@ test('Stage 2 handles 3 realistic German job ads with boilerplate headers, skill
   assert.ok(skills.includes('CATIA'));
   assert.ok(skills.includes('FMEA'));
   assert.ok(skills.includes('GD&T'));
+  assert.equal(skills.includes('GD'), false);
   assert.ok(skills.includes('ISO 9001'));
   // Ensure boilerplate words never leak into skill output
   assert.equal(skills.some((s) => /^(benefits|flexible|salary|stuttgart|munich|company|hybrid)$/i.test(s)), false);

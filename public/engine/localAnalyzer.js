@@ -307,7 +307,7 @@
     // 3. Also extract repeated uppercase acronyms / domain tokens (e.g. FEM, BIM, PLM, CNC, SAP modules)
     const tokenStats = new Map();
     ads.forEach((ad, adIdx) => {
-      const tokens = ad.match(/\b[A-Za-zÄÖÜäöüß][A-Za-z0-9+#./-]{1,24}\b/g) || [];
+      const tokens = ad.match(/\b[A-Za-zÄÖÜäöüß][A-Za-z0-9+#&./-]{1,24}\b/g) || [];
       for (const raw of tokens) {
         const cleaned = raw.replace(/^[./-]+|[.,:;!?()]+$/g, '');
         if (cleaned.length < 2) continue;
@@ -317,7 +317,7 @@
         const isTechShape =
           /^[A-Z]{2,6}$/.test(cleaned) || // Acronyms: FEM, CFD, OPC, REST, ERP
           (/[A-Z]/.test(cleaned.slice(1)) && /[a-z]/.test(cleaned)) || // CamelCase: GitHub, FastAPI, SolidWorks
-          /[+#]/.test(cleaned); // C++, C#
+          /[+#&]/.test(cleaned); // C++, C#, GD&T
         if (!isTechShape) continue;
         if (!tokenStats.has(lower)) {
           tokenStats.set(lower, { term: cleaned, adSet: new Set(), totalCount: 0 });
@@ -731,10 +731,10 @@
         : extractedSkills.length === 0
           ? '- *No recognizable technical/domain skill keywords found in the pasted text.* Paste the full requirements section of each job ad, or copy the prompt into an AI chat for full semantic reading.'
           : !cv
-            ? `- **Skills requested across postings (${extractedSkills.length}):** ${missing.slice(0, 12).join(', ')}. Paste your CV in Profile Setup to see which are already covered.`
+            ? `- **Skills requested across postings (${missing.slice(0, 15).length}):** ${missing.slice(0, 15).join(', ')}. Paste your CV in Profile Setup to see which are already covered.`
             : [
-                `- **Already in your CV (${proven.length}):** ${proven.slice(0, 12).join(', ') || 'None matched directly — check wording in your CV.'}`,
-                `- **Missing from your CV (${missing.length}):** ${missing.slice(0, 12).join(', ') || 'All extracted skills appear in your CV.'}`,
+                `- **Already in your CV (${proven.slice(0, 15).length}):** ${proven.slice(0, 15).join(', ') || 'None matched directly — check wording in your CV.'}`,
+                `- **Missing from your CV (${missing.slice(0, 15).length}):** ${missing.slice(0, 15).join(', ') || 'All extracted skills appear in your CV.'}`,
                 '- **Rule:** Only add missing skills you genuinely used in production or formal coursework.',
               ].join('\n'),
     ].join('\n');
