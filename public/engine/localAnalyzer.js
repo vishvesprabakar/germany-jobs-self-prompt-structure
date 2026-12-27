@@ -136,7 +136,8 @@
 
   function runLocalStageAnalysis(stageId, session, options = {}) {
     const cv = String(session.cvText || '').trim();
-    const targetRole = String(session.targetRole || '').trim() || 'Target Role (Unspecified)';
+    const rawTargetRole = String(session.targetRole || '').trim();
+    const targetRole = rawTargetRole || 'Target Role (Unspecified)';
     const germanLevel = String(session.germanLevel || 'B1');
     const jobAds = Array.isArray(session.jobAds)
       ? session.jobAds.map((a) => String(a || '').trim()).filter(Boolean)
@@ -151,6 +152,7 @@
     if (stageId === 1) {
       return analyzeStage1({
         cv,
+        rawTargetRole,
         targetRole,
         germanLevel,
         bullets,
@@ -163,7 +165,7 @@
     }
 
     if (stageId === 2) {
-      return analyzeStage2({ cv, targetRole, germanLevel, jobAds });
+      return analyzeStage2({ cv, rawTargetRole, targetRole, germanLevel, jobAds });
     }
 
     if (stageId === 3) {
@@ -175,6 +177,7 @@
     if (stageId === 4) {
       return analyzeStage4({
         cv,
+        rawTargetRole,
         targetRole,
         germanLevel,
         wordCount,
@@ -190,6 +193,7 @@
 
   function analyzeStage1({
     cv,
+    rawTargetRole,
     targetRole,
     germanLevel,
     bullets,
@@ -201,60 +205,58 @@
   }) {
     if (!cv) {
       const markdown = [
-        '### 1. Screening Verdict: Borderline (CV Input Needed)',
-        'Paste your anonymized CV into the workspace setup panel above to run a live 8-second recruiter triage.',
-        '',
-        '### 2. Three Immediate Impressions',
-        `- Target role set to **${targetRole}** (German proficiency: **${germanLevel}**).`,
-        '- No CV text attached yet, so keyword signal and achievement density cannot be scored.',
-        '- Once attached, our engine automatically scrubs emails, phone numbers, street addresses, and birthdates.',
-        '',
-        '### 3. Recruiter Friction Points',
-        '- Missing CV content prevents evaluating chronology (`MM/YYYY`) and measurable outcomes.',
-        '',
-        '### 4. Top Three Upgrades',
-        '1. Paste your plain-text CV into the Session Setup panel and run **Scrub PII & Save CV**.',
-        '2. Verify your exact target role in English or bilingual format.',
-        '3. Re-run Stage 1 for a concrete bullet and structure diagnostic.',
+        '### Input Required: Paste Your CV',
+        'Paste your plain-text CV into the **Your CV & Target Role** section at the top and click **Scrub & Save CV** (or click **Load sample CV**) before running the Recruiter Scan.',
       ].join('\n');
       return {
         markdown,
-        structured: { verdict: 'Needs Input', wordCount: 0, bulletCount: 0, metricRatio: 0 },
+        structured: {
+          needsInput: true,
+          verdict: 'Needs Input',
+          wordCount: 0,
+          bulletCount: 0,
+          metricRatio: 0,
+        },
       };
     }
 
     const metricRatio = bullets.length ? Math.round((metricBullets.length / bullets.length) * 100) : 0;
-    const roleTokens = targetRole
-      .toLowerCase()
-      .split(/[^a-zäöüß0-9]+/)
-      .filter((w) => w.length > 2 && !STOP_WORDS.has(w));
+    const roleTokens = rawTargetRole
+      ? rawTargetRole
+          .toLowerCase()
+          .split(/[^a-zäöüß0-9]+/)
+          .filter((w) => w.length > 2 && !STOP_WORDS.has(w))
+      : [];
     const cvLower = cv.toLowerCase();
     const roleHits = roleTokens.filter((t) => cvLower.includes(t));
-    const roleMatchPct = roleTokens.length ? Math.round((roleHits.length / roleTokens.length) * 100) : 50;
+    const roleMatchPct = roleTokens.length ? Math.round((roleHits.length / roleTokens.length) * 100) : 0;
 
     let verdict = 'Borderline';
-    let verdictReason =
-      'Your CV has solid baseline structure, but a German recruiter scanning in 8 seconds needs sharper outcome metrics and tighter German-market header alignment.';
-    if (metricRatio >= 45 && roleMatchPct >= 60 && wordCount >= 180 && wordCount <= 900) {
+    let verdictReason = rawTargetRole
+      ? 'Baseline structure is clear, but German hiring leads expect stronger quantified outcomes and explicit target-role alignment.'
+      : 'CV text parsed cleanly, though adding your target role will give an accurate role-fit score.';
+    if (rawTargetRole && metricRatio >= 45 && roleMatchPct >= 60 && wordCount >= 180 && wordCount <= 900) {
       verdict = 'Advance';
       verdictReason =
-        'Strong first-pass alignment: target role terminology is visible early and measurable results support your recent experience.';
-    } else if (wordCount < 140 || (bullets.length > 0 && metricRatio < 15 && roleMatchPct < 40)) {
+        'Strong first-pass alignment: target role keywords appear clearly and measurable outcomes back up recent work.';
+    } else if (wordCount < 140 || (bullets.length > 0 && metricRatio < 15 && rawTargetRole && roleMatchPct < 40)) {
       verdict = 'Pass';
       verdictReason =
-        'At an 8-second glance, a German recruiter would struggle to connect your past duties to the target role due to sparse evidence and weak role anchoring.';
+        'At an initial scan, sparse quantified results and weak alignment with the target role make advancing unlikely.';
     }
 
     const impressions = [
-      `**Volume & Length:** ~${wordCount} words (${wordCount <= 480 ? 'fits 1 page' : wordCount <= 920 ? 'fits 2 pages' : 'risks exceeding 2 pages'}).`,
-      `**Quantified Proof:** ${metricBullets.length} of ${bullets.length || 0} bullet points contain explicit numbers or scale (${metricRatio}%).`,
-      `**Role Signal:** ${roleHits.length}/${roleTokens.length || 1} core terms from "${targetRole}" appear directly in the CV text.`,
+      `**Length:** ~${wordCount} words (${wordCount <= 480 ? 'fits 1 page' : wordCount <= 920 ? 'fits 2 pages' : 'may exceed 2 pages'}).`,
+      `**Quantified Bullets:** ${metricBullets.length} of ${bullets.length || 0} bullet points include explicit numbers (${metricRatio}%).`,
+      rawTargetRole
+        ? `**Role Match:** ${roleHits.length}/${roleTokens.length || 1} core terms from "${rawTargetRole}" found in CV text.`
+        : '**Role Match:** Target role not set yet — enter one above to score keyword overlap.',
     ];
 
     const frictionPoints = [];
     if (weakBullets.length > 0) {
       frictionPoints.push(
-        `${weakBullets.length} bullet(s) start with passive duty phrasing (e.g., "${weakBullets[0].slice(0, 56)}...").`
+        `${weakBullets.length} bullet(s) begin with passive duty wording (e.g., "${weakBullets[0].slice(0, 56)}...").`
       );
     }
     if (dateInfo.mmYyyyCount < 2) {
@@ -267,19 +269,21 @@
       frictionPoints.push(piiReport.warnings[0].message);
     }
     if (frictionPoints.length === 0) {
-      frictionPoints.push('Ensure your target German/English job title sits directly below your name header.');
+      frictionPoints.push('Place your target German/English job title directly below your name header.');
     }
 
     const upgrades = [
-      roleMatchPct < 70
-        ? `Add a clear bilingual headline matching "${targetRole}" directly under your name.`
-        : 'Pin your 3 strongest technical/domain keywords into a concise 2-line profile summary at the top.',
+      !rawTargetRole
+        ? 'Enter your target role above so headline and keyword checks match real openings.'
+        : roleMatchPct < 70
+          ? `Add a clear bilingual headline matching "${rawTargetRole}" directly under your name.`
+          : 'Surface your 3 strongest technical or domain skills in a concise 2-line top summary.',
       metricRatio < 50
-        ? 'Quantify at least half of your recent bullets in Stage 3 (volume, cycle time, SLA, budget, or percentage gain).'
-        : 'Lead every top role bullet with a crisp past-tense action verb and move the metric toward the start.',
+        ? 'Quantify at least half of your recent bullets in Stage 3 (volume, speed, SLA, budget, or percentage change).'
+        : 'Open each recent bullet with a concrete past-tense verb and put the measurable result first.',
       dateInfo.mmYyyyCount < 2
-        ? 'Standardize all employment and degree timelines to `MM/YYYY – MM/YYYY` (or `MM/YYYY – Present`).'
-        : 'Verify CEFR German & English levels (`B1`, `B2`, `C1`) appear explicitly in a dedicated Languages line.',
+        ? 'Standardize all work and education dates to `MM/YYYY – MM/YYYY` (or `MM/YYYY – Present`).'
+        : 'Ensure CEFR language ratings (`B1`, `B2`, `C1`) appear explicitly in your Languages section.',
     ];
 
     const markdown = [
@@ -299,6 +303,7 @@
     return {
       markdown,
       structured: {
+        needsInput: false,
         verdict,
         wordCount,
         bulletCount: bullets.length,
@@ -310,25 +315,39 @@
     };
   }
 
-  function analyzeStage2({ cv, targetRole, germanLevel, jobAds }) {
-    const matchedMapping = ROLE_TITLE_MAP.find((m) => m.match.test(targetRole)) || null;
+  function analyzeStage2({ cv, rawTargetRole, germanLevel, jobAds }) {
+    if (!rawTargetRole && jobAds.length === 0) {
+      return {
+        markdown: [
+          '### Input Required: Target Role or Job Postings',
+          'Enter a **Target role** in Profile Setup or paste at least one German job advertisement below before running Stage 2.',
+        ].join('\n'),
+        structured: {
+          needsInput: true,
+          adsAnalyzed: 0,
+        },
+      };
+    }
+
+    const effectiveRole = rawTargetRole || extractFirstLineTitle(jobAds[0]) || 'Specialist';
+    const matchedMapping = rawTargetRole ? ROLE_TITLE_MAP.find((m) => m.match.test(rawTargetRole)) || null : null;
     const candidateTitles = matchedMapping
       ? matchedMapping.german
-      : [`${targetRole} (m/w/d)`, `Senior ${targetRole} (m/w/d)`, `Specialist ${targetRole} (m/w/d)`];
+      : [`${effectiveRole} (m/w/d)`, `Senior ${effectiveRole} (m/w/d)`];
 
     const searchStrings = matchedMapping
       ? [
           ...matchedMapping.searches,
-          `"${targetRole}" Germany OR Deutschland`,
+          `"${effectiveRole}" Germany OR Deutschland`,
           `"${candidateTitles[0].replace(/\s*\(m\/w\/d\)/i, '')}" English`,
-          `"${targetRole}" (${germanLevel === 'None' || germanLevel === 'A1' ? 'English speaking' : `German ${germanLevel}`})`,
+          `"${effectiveRole}" (${germanLevel === 'None' || germanLevel === 'A1' ? 'English speaking' : `German ${germanLevel}`})`,
         ]
       : [
-          `"${targetRole}" (Berlin OR Munich OR Hamburg OR Frankfurt)`,
-          `"${targetRole}" "English" Germany`,
-          `"${targetRole}" StepStone OR XING`,
-          `"${targetRole}" remote OR hybrid Germany`,
-          `"${targetRole}" "${germanLevel}"`,
+          `"${effectiveRole}" (Berlin OR Munich OR Hamburg OR Frankfurt)`,
+          `"${effectiveRole}" "English" Germany`,
+          `"${effectiveRole}" StepStone OR XING`,
+          `"${effectiveRole}" remote OR hybrid Germany`,
+          `"${effectiveRole}" "${germanLevel}"`,
         ];
 
     const adKeywords = jobAds.length > 0 ? extractTopKeywords(jobAds) : [];
@@ -337,26 +356,27 @@
     const missing = [];
 
     for (const kw of adKeywords) {
-      if (cvLower.includes(kw.term.toLowerCase())) {
+      if (cv && cvLower.includes(kw.term.toLowerCase())) {
         proven.push(`${kw.term} (${kw.count}x in ads)`);
       } else {
         missing.push(`${kw.term} (${kw.count}x in ads)`);
       }
     }
 
-    const extractedAdTitles = jobAds
-      .map((ad) => ad.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length >= 4 && l.length <= 75))
-      .filter(Boolean);
-
+    const extractedAdTitles = jobAds.map((ad) => extractFirstLineTitle(ad)).filter(Boolean);
     const combinedTitles = Array.from(new Set([...extractedAdTitles, ...candidateTitles])).slice(0, 4);
-    const bilingualHeadline = `${candidateTitles[0].replace(/\s*\(m\/w\/d\)/i, '')} / ${targetRole}`;
+    const cleanPrimaryDe = candidateTitles[0].replace(/\s*\(m\/w\/d\)/i, '').trim();
+    const bilingualHeadline =
+      cleanPrimaryDe.toLowerCase() === effectiveRole.toLowerCase()
+        ? `${cleanPrimaryDe} (m/w/d)`
+        : `${cleanPrimaryDe} / ${effectiveRole}`;
 
     const markdown = [
       '### 1. German Title Alignment',
-      `Benchmarked across **${jobAds.length}** attached posting(s) for **${targetRole}** (German level: **${germanLevel}**):`,
+      `Evaluated across **${jobAds.length}** attached posting(s) (German level: **${germanLevel}**):`,
       ...combinedTitles.map((t, i) => `${i + 1}. **${t}**`),
       '',
-      '### 2. Recommended Bilingual CV Headline',
+      '### 2. Recommended CV Headline',
       `\`${bilingualHeadline}\``,
       '',
       '### 3. Five Job-Board Search Queries (StepStone, LinkedIn DE, XING)',
@@ -364,17 +384,20 @@
       '',
       '### 4. Truthful Keyword Gap Check',
       jobAds.length === 0
-        ? '- *No job postings pasted yet.* Paste 2-3 German job descriptions in Stage 2 to compute live keyword overlap against your CV.'
-        : [
-            `- **Already Proven in CV (${proven.length}):** ${proven.slice(0, 8).join(', ') || 'None matched directly — review phrasing.'}`,
-            `- **Missing / Unclear in CV (${missing.length}):** ${missing.slice(0, 10).join(', ') || 'Strong coverage across top extracted terms.'}`,
-            '- **Rule:** Only add missing terms you genuinely used in production or formal coursework.',
-          ].join('\n'),
+        ? '- *No job postings pasted yet.* Paste 1–3 German job ads on this stage to compare required skills against your CV.'
+        : !cv
+          ? `- **Top terms extracted from postings:** ${missing.slice(0, 10).join(', ') || 'None extracted'}. Paste your CV above to compare which terms are already covered.`
+          : [
+              `- **Already Proven in CV (${proven.length}):** ${proven.slice(0, 8).join(', ') || 'None matched directly — check phrasing.'}`,
+              `- **Missing / Unclear in CV (${missing.length}):** ${missing.slice(0, 10).join(', ') || 'Strong coverage across top extracted terms.'}`,
+              '- **Rule:** Only add missing skills you genuinely used in production or coursework.',
+            ].join('\n'),
     ].join('\n');
 
     return {
       markdown,
       structured: {
+        needsInput: false,
         bilingualHeadline,
         candidateTitles: combinedTitles,
         searchStrings: searchStrings.slice(0, 5),
@@ -385,18 +408,30 @@
     };
   }
 
+  function extractFirstLineTitle(text) {
+    return (
+      String(text || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .find((l) => l.length >= 4 && l.length <= 75) || ''
+    );
+  }
+
   function analyzeStage3({ cv, bullets, turn, answers }) {
     const targetBullets = bullets.slice(0, 8);
     if (!cv || targetBullets.length === 0) {
-      const markdown = [
-        '### Phase 1: Bullet Classification Needed',
-        'No formatted bullet lines (`-`, `*`, or `•`) were found in your saved CV text.',
-        '',
-        'Add bullet points under your two most recent roles in the Session Setup CV box (starting lines with `- `), save, and run Stage 3 again.',
-      ].join('\n');
+      const markdown = !cv
+        ? [
+            '### Input Required: Paste Your CV',
+            'Paste your CV into **Your CV & Target Role** above (using `- ` bullet lines under your recent roles), save, and run **Audit Bullets** again.',
+          ].join('\n')
+        : [
+            '### No Bullet Lines Detected',
+            'Format your recent role responsibilities as bullet lines starting with `- `, `* `, or `• ` in the CV box above, save, and re-run **Audit Bullets**.',
+          ].join('\n');
       return {
         markdown,
-        structured: { turn: 1, items: [], readyForTurn2: false },
+        structured: { needsInput: true, turn: 1, items: [], readyForTurn2: false },
       };
     }
 
@@ -539,7 +574,7 @@
 
   function analyzeStage4({
     cv,
-    targetRole,
+    rawTargetRole,
     germanLevel,
     wordCount,
     bullets,
@@ -547,6 +582,21 @@
     dateInfo,
     piiReport,
   }) {
+    if (!cv) {
+      return {
+        markdown: [
+          '### Input Required: Paste Your CV',
+          'Paste and save your CV in **Your CV & Target Role** above before running the 10-point German Format Audit.',
+        ].join('\n'),
+        structured: {
+          needsInput: true,
+          passedCount: 0,
+          totalChecks: 10,
+          checks: [],
+        },
+      };
+    }
+
     const cvLower = cv.toLowerCase();
     const hasCefr = /\b(?:a1|a2|b1|b2|c1|c2|muttersprache|native)\b/i.test(cv);
     const hasLanguagesSection = /\b(?:languages|sprachen|german|deutsch|english|englisch)\b/i.test(cv);
@@ -555,6 +605,7 @@
     const hasSkillsSection = /\b(?:skills|technologies|tools|kenntnisse|kompetenzen|tech\s*stack)\b/i.test(cv);
     const hasPipesOrTables = (cv.match(/\|/g) || []).length >= 4;
     const metricRatio = bullets.length ? metricBullets.length / bullets.length : 0;
+    const roleFirstToken = rawTargetRole ? rawTargetRole.toLowerCase().split(/\s+/)[0] : '';
 
     const checks = [
       {
@@ -562,17 +613,17 @@
         ok: wordCount >= 180 && wordCount <= 900,
         action:
           wordCount < 180
-            ? 'CV appears too brief (<180 words); expand recent role outcomes before exporting.'
+            ? 'CV is too short (<180 words); expand recent role details before exporting.'
             : wordCount > 900
               ? `Currently ~${wordCount} words; trim older duties to stay strictly within 1–2 German CV pages.`
-              : `Word count (~${wordCount} words) fits comfortably inside 1–2 pages.`,
+              : `Word count (~${wordCount} words) fits cleanly inside 1–2 pages.`,
       },
       {
         point: '2. Reverse-Chronological Order',
         ok: dateInfo.mmYyyyCount >= 2 || dateInfo.yearOnlyCount >= 2,
         action:
           dateInfo.mmYyyyCount >= 2 || dateInfo.yearOnlyCount >= 2
-            ? 'Ensure your newest role and highest degree sit first in each section.'
+            ? 'Verify your latest role and highest degree sit first in each section.'
             : 'Add clear chronological role dates with the latest job at the top.',
       },
       {
@@ -587,11 +638,12 @@
       },
       {
         point: '4. Target Role Header Alignment',
-        ok: targetRole !== 'Target Role (Unspecified)' && cvLower.includes(targetRole.toLowerCase().split(' ')[0]),
-        action:
-          targetRole === 'Target Role (Unspecified)'
-            ? 'Set your target role in Session Setup and place it directly under your name header.'
-            : `Include a bilingual headline matching "${targetRole}" right beneath your name.`,
+        ok: Boolean(roleFirstToken && cvLower.includes(roleFirstToken)),
+        action: !rawTargetRole
+          ? 'Set your target role above and place it directly beneath your name header.'
+          : !cvLower.includes(roleFirstToken)
+            ? `Add a headline matching "${rawTargetRole}" directly below your name.`
+            : `Target role terms for "${rawTargetRole}" appear in CV text; ensure it sits right beneath your name.`,
       },
       {
         point: '5. Quantified Role Bullets',
@@ -637,7 +689,7 @@
       },
       {
         point: '10. ATS-Safe Layout Hygiene',
-        ok: !hasPipesOrTables && cv.length > 0,
+        ok: !hasPipesOrTables,
         action: hasPipesOrTables
           ? 'Pipe/table patterns detected; convert multi-column tables to clean single-column sections before PDF export.'
           : 'No table-grid artifacts detected in plain text; export as selectable text PDF (no scans/skill bars).',
@@ -656,15 +708,16 @@
       '| --- | --- | --- |',
       ...tableRows,
       '',
-      '### Top 3 Priorities Before Applying',
+      '### Top 3 Priorities Before Exporting PDF',
       fixes.length === 0
-        ? '1. All 10 automated German format checks passed! Export cleanly as `Firstname_Lastname_CV.pdf` and verify visual spacing.'
+        ? '1. All 10 automated checks passed. Restore your contact header in your document editor, export as `Firstname_Lastname_CV.pdf`, and align your LinkedIn/XING headline with Stage 2.'
         : fixes.map((f, i) => `${i + 1}. **${f.point}:** ${f.action}`).join('\n'),
     ].join('\n');
 
     return {
       markdown,
       structured: {
+        needsInput: false,
         passedCount: checks.filter((c) => c.ok).length,
         totalChecks: checks.length,
         checks,

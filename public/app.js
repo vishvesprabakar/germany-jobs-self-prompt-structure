@@ -49,7 +49,8 @@
   };
 
   const state = {
-    mode: 'server',
+    mode: 'browser',
+    activeStage: 1,
     sessionId: localStorage.getItem(SESSION_STORAGE_KEY) || null,
     session: null,
     prompts: {},
@@ -58,32 +59,75 @@
   };
 
   const els = {
+    srAnnouncer: document.getElementById('sr-announcer'),
     backendStatusText: document.getElementById('backend-status-text'),
     siteBrandTitle: document.getElementById('site-brand-title'),
     footerSiteName: document.getElementById('footer-site-name'),
     footerCopyrightLine: document.getElementById('footer-copyright-line'),
-    policyModal: document.getElementById('policy-modal'),
-    policyModalTitle: document.getElementById('policy-modal-title'),
-    policyModalBody: document.getElementById('policy-modal-body'),
-    policyModalClose: document.getElementById('policy-modal-close'),
+    progressSummary: document.getElementById('progress-summary'),
+    globalFeedback: document.getElementById('global-feedback'),
+    setupToggleBtn: document.getElementById('btn-toggle-setup'),
+    setupBody: document.getElementById('setup-body'),
+    setupSummaryLine: document.getElementById('setup-summary-line'),
     saveIndicator: document.getElementById('save-indicator'),
     roleInput: document.getElementById('input-role'),
     germanSelect: document.getElementById('select-german'),
     cvInput: document.getElementById('input-cv'),
     sanitizeBtn: document.getElementById('btn-sanitize-cv'),
+    cvFeedback: document.getElementById('cv-feedback'),
     piiSummary: document.getElementById('pii-summary'),
     piiWarnings: document.getElementById('pii-warnings'),
     adInputs: Array.from(document.querySelectorAll('.ad-input')),
-    stickyWrap: document.querySelector('.sticky-nav-wrap'),
-    navPills: Array.from(document.querySelectorAll('[data-stage-link]')),
-    stageCards: Array.from(document.querySelectorAll('.stage-card')),
+    stageTabs: Array.from(document.querySelectorAll('[data-stage-tab]')),
+    stagePanels: Array.from(document.querySelectorAll('.stage-panel')),
     stage3Coach: document.getElementById('stage3-coach'),
     stage3QuestionsList: document.getElementById('stage3-questions-list'),
     stage3Turn2Btn: document.getElementById('btn-run-stage3-turn2'),
     exportBtn: document.getElementById('btn-export-md'),
+    exportStage4Btn: document.getElementById('btn-export-from-stage4'),
     resetBtn: document.getElementById('btn-reset-session'),
     loadSampleBtn: document.getElementById('btn-load-sample'),
+    policyModal: document.getElementById('policy-modal'),
+    policyModalTitle: document.getElementById('policy-modal-title'),
+    policyModalBody: document.getElementById('policy-modal-body'),
+    policyModalClose: document.getElementById('policy-modal-close'),
+    resetModal: document.getElementById('reset-modal'),
+    resetModalClose: document.getElementById('reset-modal-close'),
+    cancelResetBtn: document.getElementById('btn-cancel-reset'),
+    confirmResetBtn: document.getElementById('btn-confirm-reset'),
   };
+
+  function announce(msg) {
+    if (els.srAnnouncer) {
+      els.srAnnouncer.textContent = msg;
+    }
+  }
+
+  function showGlobalFeedback(msg) {
+    if (!els.globalFeedback) return;
+    els.globalFeedback.textContent = msg;
+    els.globalFeedback.hidden = false;
+    announce(msg);
+    setTimeout(() => {
+      if (els.globalFeedback.textContent === msg) {
+        els.globalFeedback.hidden = true;
+      }
+    }, 4500);
+  }
+
+  function showStageFeedback(stageId, msg, isWarning = false) {
+    const box = document.getElementById(`stage-feedback-${stageId}`);
+    if (!box) return;
+    box.textContent = msg;
+    box.classList.toggle('is-warning', isWarning);
+    box.hidden = false;
+    announce(msg);
+    setTimeout(() => {
+      if (box.textContent === msg) {
+        box.hidden = true;
+      }
+    }, 4500);
+  }
 
   function getSharedEngine() {
     return window.GJSPS || {};
@@ -171,35 +215,58 @@
 
   async function init() {
     bindEvents();
-    initScrollSpy();
+    applyHashStage(false);
     await checkHealth();
     await loadSiteMeta();
     await ensureSession();
-    scrollToCurrentHash();
+    if (/^#prompt-[1-4]$/.test(window.location.hash)) {
+      applyHashStage(true);
+    }
   }
 
-  function scrollToCurrentHash() {
-    const hash = window.location.hash;
-    if (!hash || !/^#prompt-[1-4]$/.test(hash)) return;
-    const target = document.querySelector(hash);
-    if (!target) return;
-    requestAnimationFrame(() => {
-      target.scrollIntoView({ behavior: 'auto', block: 'start' });
-      updateActiveStagePill();
-    });
+  function isStaticHostingEnvironment() {
+    const { protocol, hostname } = window.location;
+    return protocol === 'file:' || hostname.endsWith('.github.io');
+  }
+
+  async function checkHealth() {
+    // Skip /api/health probe on static GitHub Pages or file:// to avoid spurious 404 console noise.
+    if (isStaticHostingEnvironment()) {
+      state.mode = 'browser';
+      els.backendStatusText.textContent = 'Browser mode';
+      els.saveIndicator.textContent = 'Saved in browser';
+      return;
+    }
+
+    try {
+      const health = await apiFetch('api/health');
+      if (health && health.ok) {
+        state.mode = 'server';
+        els.backendStatusText.textContent = health.aiConfigured
+          ? `SQLite + ${health.model}`
+          : 'SQLite backend';
+        els.saveIndicator.textContent = 'Saved in SQLite';
+        return;
+      }
+    } catch {
+      // Static-only server fallback
+    }
+    state.mode = 'browser';
+    els.backendStatusText.textContent = 'Browser mode';
+    els.saveIndicator.textContent = 'Saved in browser';
   }
 
   function applySiteMeta(meta) {
     state.siteMeta = meta;
     if (els.siteBrandTitle && meta.siteName) {
-      els.siteBrandTitle.textContent = meta.siteName;
+      els.siteBrandTitle.textContent = 'Germany Jobs';
     }
     if (els.footerSiteName && meta.siteName) {
       els.footerSiteName.textContent = meta.siteName;
     }
     if (els.footerCopyrightLine && meta.copyrightPolicy) {
       const cp = meta.copyrightPolicy;
-      els.footerCopyrightLine.textContent = `\u00a9 ${cp.year} ${cp.holder} \u00b7 Open Source (${cp.license})`;
+      els.footerCopyrightLine.textContent = `\u00a9 ${cp.year} ${cp.holder} \u00b7 ${cp.license}`;
     }
   }
 
@@ -214,72 +281,6 @@
     } catch {
       applySiteMeta(DEFAULT_SITE_META);
     }
-  }
-
-  function openPolicyModal(kind) {
-    if (!els.policyModal) return;
-    const meta = state.siteMeta || DEFAULT_SITE_META;
-    const siteName = meta.siteName || 'Germany Jobs Self Prompt Structure';
-    const cp = meta.copyrightPolicy || DEFAULT_SITE_META.copyrightPolicy;
-
-    let title = 'Open-Source License & Copyright Policy';
-    const paragraphs = [];
-
-    if (kind === 'copyright') {
-      title = 'Open-Source License & Copyright Policy';
-      paragraphs.push(
-        `Copyright \u00a9 ${cp.year || '2026'} ${cp.holder || 'Germany Jobs Self Prompt Structure Contributors'}. Free and open-source under the ${cp.license || 'MIT License'}.`,
-        cp.statement || DEFAULT_SITE_META.copyrightPolicy.statement,
-        `Anyone is free to use, copy, modify, publish, distribute, and self-host this project for personal or community purposes under the terms of the MIT License.`
-      );
-    } else if (kind === 'privacy') {
-      title = 'Privacy & PII Redaction Policy';
-      paragraphs.push(
-        `${siteName} runs a privacy-first PII redactor before saving CV text: email addresses, phone numbers, street/PLZ addresses, dates of birth, and ID numbers are automatically stripped.`,
-        `This open-source application runs without third-party advertising cookies or analytics scripts. Session state is stored in your local browser storage (on static hosting) or your local Node.js/SQLite server.`,
-        `If you self-host the Node.js server with GEMINI_API_KEY configured, prompts are sent directly from your server to the Google Gemini API; otherwise, all 4 stages execute locally via the built-in heuristic engine.`
-      );
-    } else if (kind === 'terms') {
-      title = 'Terms of Use';
-      paragraphs.push(
-        `${siteName} is a free, open-source educational and self-guided CV structuring workbench providing diagnostic heuristics and prompt templates tailored to German job-market norms.`,
-        `Provided "as is" under the MIT License without warranty. It does not offer legal, immigration, or recruitment guarantees; verify every date, skill, certification, and CEFR language rating truthfully.`
-      );
-    }
-
-    els.policyModalTitle.textContent = title;
-    els.policyModalBody.innerHTML = '';
-    paragraphs.forEach((text) => {
-      const p = document.createElement('p');
-      p.textContent = text;
-      els.policyModalBody.appendChild(p);
-    });
-
-    if (typeof els.policyModal.showModal === 'function') {
-      els.policyModal.showModal();
-    } else {
-      els.policyModal.setAttribute('open', 'open');
-    }
-  }
-
-  async function checkHealth() {
-    try {
-      const health = await apiFetch('api/health');
-      if (health && health.ok) {
-        state.mode = 'server';
-        const engineLabel = health.aiConfigured
-          ? `SQLite + Gemini (${health.model})`
-          : 'SQLite + Built-in Engine';
-        els.backendStatusText.textContent = engineLabel;
-        els.saveIndicator.textContent = 'Synced with SQLite';
-        return;
-      }
-    } catch {
-      // Fall through to browser-native static mode (e.g. GitHub Pages)
-    }
-    state.mode = 'browser';
-    els.backendStatusText.textContent = 'Browser Engine (Static)';
-    els.saveIndicator.textContent = 'Saved in browser';
   }
 
   async function ensureSession() {
@@ -323,18 +324,43 @@
       input.value = ads[idx] || '';
     });
 
+    updateSetupSummaryLine();
     renderPiiStatus(state.session.redactionReport);
     renderPromptPreviews();
     renderCompletionChecks();
     renderSavedStageRuns();
   }
 
+  function updateSetupSummaryLine() {
+    if (!els.setupSummaryLine || !state.session) return;
+    const role = (state.session.targetRole || '').trim();
+    const cvLen = (state.session.cvText || '').trim().length;
+    const parts = [];
+    parts.push(role ? `Role: ${role} (${state.session.germanLevel || 'B1'})` : 'No target role set');
+    parts.push(cvLen ? `CV: ${cvLen} chars scrubbed` : 'No CV attached yet');
+    els.setupSummaryLine.textContent = parts.join(' \u00b7 ');
+  }
+
   function renderPromptPreviews() {
     for (let id = 1; id <= 4; id += 1) {
       const pre = document.getElementById(`prompt-preview-${id}`);
+      const box = document.querySelector(`[data-prompt-box="${id}"]`);
+      const toggleBtn = document.querySelector(`[data-toggle-expand="${id}"]`);
       const item = state.prompts[id];
-      if (pre && item) {
-        pre.textContent = item.previewText || item.promptText || '';
+      if (!pre || !item) continue;
+
+      pre.textContent = item.previewText || item.promptText || '';
+      if (box && toggleBtn) {
+        box.classList.remove('is-collapsed');
+        const needsCollapse = pre.scrollHeight > 260;
+        if (needsCollapse) {
+          const keepOpen = box.dataset.userExpanded === 'true';
+          box.classList.toggle('is-collapsed', !keepOpen);
+          toggleBtn.hidden = false;
+          toggleBtn.textContent = keepOpen ? 'Collapse prompt' : 'Show full prompt';
+        } else {
+          toggleBtn.hidden = true;
+        }
       }
     }
   }
@@ -351,15 +377,15 @@
     const total = stats.totalRedacted || 0;
     els.piiSummary.textContent =
       total > 0
-        ? `Saved (${cvLen} chars) • ${total} PII item(s) auto-redacted`
-        : `Saved (${cvLen} chars) • Clean (0 PII detected)`;
+        ? `Saved (${cvLen} chars) \u2022 ${total} PII item(s) scrubbed`
+        : `Saved (${cvLen} chars) \u2022 Clean`;
 
     const warnings = Array.isArray(report?.warnings) ? report.warnings : [];
     if (warnings.length > 0) {
       els.piiWarnings.hidden = false;
       els.piiWarnings.innerHTML = '';
       const title = document.createElement('strong');
-      title.textContent = 'German CV Format Advisories:';
+      title.textContent = 'German CV Advisories:';
       const ul = document.createElement('ul');
       warnings.forEach((w) => {
         const li = document.createElement('li');
@@ -375,10 +401,13 @@
 
   function renderCompletionChecks() {
     const completed = new Set(state.session?.completedStages || []);
-    els.navPills.forEach((pill) => {
-      const stageId = Number(pill.dataset.stageLink);
-      pill.classList.toggle('is-done', completed.has(stageId));
+    els.stageTabs.forEach((tab) => {
+      const stageId = Number(tab.dataset.stageTab);
+      tab.classList.toggle('is-done', completed.has(stageId));
     });
+    if (els.progressSummary) {
+      els.progressSummary.textContent = `${completed.size} of 4 stages complete`;
+    }
   }
 
   function renderSavedStageRuns() {
@@ -395,7 +424,9 @@
       }
     }
 
-    const latestStage3Turn1 = runs.find((r) => r.stageId === 3 && r.turn === 1);
+    const latestStage3Turn1 = runs.find(
+      (r) => r.stageId === 3 && r.turn === 1 && !r.structured?.needsInput
+    );
     if (
       latestStage3Turn1 &&
       Array.isArray(latestStage3Turn1.structured?.items) &&
@@ -416,9 +447,16 @@
     const meta = document.createElement('div');
     meta.className = 'result-meta';
 
-    const badge = document.createElement('span');
-    badge.className = 'engine-badge';
-    badge.textContent = `${run.engine} • Turn ${run.turn || 1}`;
+    const label = document.createElement('span');
+    label.className = 'engine-label';
+    const engineFriendly =
+      run.engine === 'gemini-api'
+        ? 'Gemini Live'
+        : run.engine === 'local-heuristic'
+          ? 'Backend Analyzer'
+          : 'Browser Analyzer';
+    label.textContent =
+      stageId === 3 ? `${engineFriendly} \u00b7 Step ${run.turn || 1}` : engineFriendly;
 
     const stamp = document.createElement('span');
     stamp.textContent = new Date(run.createdAt).toLocaleTimeString([], {
@@ -426,7 +464,7 @@
       minute: '2-digit',
     });
 
-    meta.appendChild(badge);
+    meta.appendChild(label);
     meta.appendChild(stamp);
 
     const body = document.createElement('div');
@@ -469,12 +507,23 @@
       const input = document.createElement('input');
       input.type = 'text';
       input.dataset.answerKey = item.id;
-      input.placeholder = 'Enter real metric or honest estimate (e.g. approx. 120 req/sec, 4 services)...';
+      input.setAttribute('aria-label', `Metric answer for bullet ${item.index}`);
+      input.placeholder = 'Enter metric or honest estimate (e.g. approx. 120 req/sec, 4 services)...';
       input.value = existingAnswers[item.id] || item.answer || '';
       box.appendChild(input);
 
       els.stage3QuestionsList.appendChild(box);
     });
+  }
+
+  function getLiveSessionSnapshot() {
+    return {
+      ...(state.session || createFreshBrowserSession()),
+      targetRole: els.roleInput.value.trim(),
+      germanLevel: els.germanSelect.value,
+      cvText: els.cvInput.value,
+      jobAds: els.adInputs.map((el) => el.value),
+    };
   }
 
   function scheduleSessionPatch(delay = 350) {
@@ -484,7 +533,7 @@
       try {
         await patchSessionFromInputs(false);
       } catch {
-        els.saveIndicator.textContent = 'Save retry needed';
+        els.saveIndicator.textContent = 'Retry save';
       }
     }, delay);
   }
@@ -514,6 +563,7 @@
       const payload = saveBrowserSession(session);
       state.session = payload.session;
       state.prompts = payload.prompts;
+      updateSetupSummaryLine();
       renderPromptPreviews();
       els.saveIndicator.textContent = 'Saved in browser';
       return;
@@ -541,8 +591,9 @@
       els.cvInput.value = updated.session.cvText || '';
       renderPiiStatus(updated.session.redactionReport);
     }
+    updateSetupSummaryLine();
     renderPromptPreviews();
-    els.saveIndicator.textContent = 'Synced with SQLite';
+    els.saveIndicator.textContent = 'Saved in SQLite';
   }
 
   async function runStage(stageId, turn = 1) {
@@ -553,7 +604,7 @@
     const origText = btn ? btn.textContent : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = state.mode === 'browser' ? 'Running analysis...' : 'Running backend...';
+      btn.textContent = 'Analyzing...';
     }
 
     try {
@@ -594,11 +645,14 @@
           createdAt: new Date().toISOString(),
         };
         session.runs = [run, ...(session.runs || [])].slice(0, 40);
-        const completedSet = new Set(session.completedStages || []);
-        completedSet.add(stageId);
-        session.completedStages = Array.from(completedSet).sort((a, b) => a - b);
+        if (!analysis.structured?.needsInput) {
+          const completedSet = new Set(session.completedStages || []);
+          completedSet.add(stageId);
+          session.completedStages = Array.from(completedSet).sort((a, b) => a - b);
+        }
 
         applyServerPayload(saveBrowserSession(session));
+        announce(`Stage ${stageId} analysis ready.`);
       } else {
         const data = await apiFetch(`api/stages/${stageId}/run`, {
           method: 'POST',
@@ -610,19 +664,179 @@
           }),
         });
         applyServerPayload(data);
+        announce(`Stage ${stageId} analysis ready.`);
       }
 
       const resultEl = document.getElementById(`stage-result-${stageId}`);
-      if (resultEl) {
+      if (resultEl && !resultEl.hidden) {
         resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     } catch (err) {
-      alert(`Run error: ${err.message}`);
+      showStageFeedback(stageId, `Could not run diagnostic: ${err.message}`, true);
     } finally {
       if (btn) {
         btn.disabled = false;
         btn.textContent = origText;
       }
+    }
+  }
+
+  function switchStage(stageId, updateUrl = true, focusTab = false) {
+    const num = Number(stageId);
+    if (!Number.isInteger(num) || num < 1 || num > 4) return;
+    state.activeStage = num;
+
+    els.stageTabs.forEach((tab) => {
+      const isSelected = Number(tab.dataset.stageTab) === num;
+      tab.classList.toggle('is-active', isSelected);
+      tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      tab.setAttribute('tabindex', isSelected ? '0' : '-1');
+      if (isSelected && focusTab) {
+        tab.focus();
+      }
+    });
+
+    els.stagePanels.forEach((panel) => {
+      const isCurrent = Number(panel.dataset.stage) === num;
+      panel.classList.toggle('is-active', isCurrent);
+      panel.hidden = !isCurrent;
+    });
+
+    renderPromptPreviews();
+
+    if (updateUrl) {
+      const targetHash = `#prompt-${num}`;
+      if (window.location.hash !== targetHash) {
+        history.replaceState(null, '', targetHash);
+      }
+    }
+  }
+
+  function applyHashStage(scrollIntoView = false) {
+    const match = /^#prompt-([1-4])$/.exec(window.location.hash);
+    if (!match) return;
+    const stageId = Number(match[1]);
+    switchStage(stageId, false, false);
+    if (scrollIntoView) {
+      const tabBar = document.querySelector('.stage-tabs-wrap');
+      if (tabBar) {
+        tabBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }
+
+  function hasAnySessionData() {
+    if (!state.session) return false;
+    return Boolean(
+      (state.session.targetRole || '').trim() ||
+        (state.session.cvText || '').trim() ||
+        (state.session.jobAds || []).some((a) => String(a || '').trim().length > 0) ||
+        (state.session.runs || []).length > 0
+    );
+  }
+
+  async function performReset() {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    localStorage.removeItem(BROWSER_STATE_KEY);
+    state.sessionId = null;
+    els.cvFeedback.hidden = true;
+    await ensureSession();
+    showGlobalFeedback('Started a fresh session.');
+  }
+
+  function handleExportMarkdown() {
+    if (!hasAnySessionData()) {
+      showGlobalFeedback('Nothing to export yet — enter a role, paste your CV, or run a stage first.');
+      return;
+    }
+
+    if (state.mode === 'browser' && state.session) {
+      const engine = getSharedEngine();
+      const markdown = engine.exportSessionMarkdown(state.session);
+      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `germany-jobs-session-${String(state.session.id).slice(0, 8)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showGlobalFeedback('Exported session summary (.md).');
+      return;
+    }
+
+    if (state.sessionId) {
+      window.location.href = `api/sessions/${encodeURIComponent(state.sessionId)}/export?format=md`;
+      showGlobalFeedback('Downloading session export (.md).');
+    }
+  }
+
+  function copyTextSynchronously(text) {
+    let copied = false;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+    document.body.removeChild(ta);
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    return copied || Boolean(navigator.clipboard);
+  }
+
+  function openPolicyModal(kind) {
+    if (!els.policyModal) return;
+    const meta = state.siteMeta || DEFAULT_SITE_META;
+    const siteName = meta.siteName || 'Germany Jobs Self Prompt Structure';
+    const cp = meta.copyrightPolicy || DEFAULT_SITE_META.copyrightPolicy;
+
+    let title = 'Open-Source License & Copyright Policy';
+    const paragraphs = [];
+
+    if (kind === 'copyright') {
+      title = 'Open-Source License & Copyright Policy';
+      paragraphs.push(
+        `Copyright \u00a9 ${cp.year || '2026'} ${cp.holder || 'Germany Jobs Self Prompt Structure Contributors'}. Free and open-source under the ${cp.license || 'MIT License'}.`,
+        cp.statement || DEFAULT_SITE_META.copyrightPolicy.statement,
+        'Anyone is free to use, copy, modify, publish, distribute, and self-host this project for personal or community purposes under the terms of the MIT License.'
+      );
+    } else if (kind === 'privacy') {
+      title = 'Privacy & PII Redaction Policy';
+      paragraphs.push(
+        `${siteName} runs a privacy-first PII redactor before saving CV text: email addresses, phone numbers, street/PLZ addresses, dates of birth, and ID numbers are automatically stripped.`,
+        'This open-source application runs without third-party advertising cookies or analytics scripts. Session state is stored locally in your browser (static hosting) or your local SQLite database.',
+        'If you self-host the Node.js server with GEMINI_API_KEY configured, prompts are sent directly from your server to the Google Gemini API; otherwise, all 4 stages execute locally.'
+      );
+    } else if (kind === 'terms') {
+      title = 'Terms of Use';
+      paragraphs.push(
+        `${siteName} is a free, open-source CV structuring workbench providing diagnostic heuristics and prompt templates tailored to German job-market norms.`,
+        'Provided "as is" under the MIT License without warranty. It does not offer legal, immigration, or recruitment guarantees; verify every date, skill, certification, and CEFR language rating truthfully.'
+      );
+    }
+
+    els.policyModalTitle.textContent = title;
+    els.policyModalBody.innerHTML = '';
+    paragraphs.forEach((text) => {
+      const p = document.createElement('p');
+      p.textContent = text;
+      els.policyModalBody.appendChild(p);
+    });
+
+    if (typeof els.policyModal.showModal === 'function') {
+      els.policyModal.showModal();
+    } else {
+      els.policyModal.setAttribute('open', 'open');
     }
   }
 
@@ -633,23 +847,37 @@
       input.addEventListener('input', () => scheduleSessionPatch(300));
     });
 
+    if (els.setupToggleBtn && els.setupBody) {
+      els.setupToggleBtn.addEventListener('click', () => {
+        const expanded = els.setupToggleBtn.getAttribute('aria-expanded') === 'true';
+        els.setupToggleBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        els.setupToggleBtn.textContent = expanded ? 'Edit profile & CV' : 'Collapse';
+        els.setupBody.hidden = expanded;
+      });
+    }
+
     els.sanitizeBtn.addEventListener('click', async () => {
+      if (!els.cvInput.value.trim()) {
+        els.cvFeedback.textContent =
+          'Paste your CV text first, or click "Load sample CV & job ads" at the top to test the workflow.';
+        els.cvFeedback.hidden = false;
+        announce(els.cvFeedback.textContent);
+        els.cvInput.focus();
+        return;
+      }
+
+      els.cvFeedback.hidden = true;
       els.sanitizeBtn.disabled = true;
       try {
         await patchSessionFromInputs(true);
+        const total = state.session?.redactionReport?.stats?.totalRedacted || 0;
+        announce(
+          total > 0
+            ? `CV saved with ${total} personal detail(s) scrubbed.`
+            : 'CV saved with no personal contact details detected.'
+        );
       } finally {
         els.sanitizeBtn.disabled = false;
-      }
-    });
-
-    document.addEventListener('focusin', (e) => {
-      if (e.target && e.target.tagName === 'TEXTAREA' && els.stickyWrap) {
-        els.stickyWrap.classList.add('is-typing');
-      }
-    });
-    document.addEventListener('focusout', () => {
-      if (els.stickyWrap) {
-        els.stickyWrap.classList.remove('is-typing');
       }
     });
 
@@ -659,34 +887,36 @@
         const box = document.querySelector(`[data-prompt-box="${id}"]`);
         if (!box) return;
         const collapsed = box.classList.toggle('is-collapsed');
-        btn.textContent = collapsed ? 'Show full prompt \u2193' : 'Show less \u2191';
+        box.dataset.userExpanded = collapsed ? 'false' : 'true';
+        btn.textContent = collapsed ? 'Show full prompt' : 'Collapse prompt';
       });
     });
 
     document.querySelectorAll('[data-copy-stage]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const stageId = Number(btn.dataset.copyStage);
-        await patchSessionFromInputs(false);
-        const promptText = state.prompts[stageId]?.promptText || '';
-        try {
-          await navigator.clipboard.writeText(promptText);
-        } catch {
-          const ta = document.createElement('textarea');
-          ta.value = promptText;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
+        const engine = getSharedEngine();
+        const liveSnapshot = getLiveSessionSnapshot();
+        const promptText = engine.renderStagePrompt
+          ? engine.renderStagePrompt(stageId, liveSnapshot, { includeCvInline: true }).promptText
+          : state.prompts[stageId]?.promptText || '';
+
+        // Perform clipboard write synchronously before any async storage/API call so user-gesture stays valid.
+        const copyAttempted = copyTextSynchronously(promptText);
+        const prev = btn.textContent;
+        if (copyAttempted) {
+          btn.textContent = 'Copied \u2713';
+          btn.classList.add('is-copied');
+          showStageFeedback(stageId, `Stage ${stageId} prompt copied to clipboard.`);
+          setTimeout(() => {
+            btn.textContent = prev;
+            btn.classList.remove('is-copied');
+          }, 1800);
+        } else {
+          showStageFeedback(stageId, 'Clipboard blocked by browser — select and copy text from the prompt box above.', true);
         }
 
-        const prev = btn.textContent;
-        btn.textContent = 'Copied \u2713';
-        btn.classList.add('is-copied');
-        setTimeout(() => {
-          btn.textContent = prev;
-          btn.classList.remove('is-copied');
-        }, 1800);
-
+        await patchSessionFromInputs(false);
         if (state.mode === 'browser' && state.session) {
           const completedSet = new Set(state.session.completedStages || []);
           completedSet.add(stageId);
@@ -713,33 +943,37 @@
 
     els.stage3Turn2Btn.addEventListener('click', () => runStage(3, 2));
 
-    els.exportBtn.addEventListener('click', () => {
-      if (!state.sessionId) return;
-      if (state.mode === 'browser' && state.session) {
-        const engine = getSharedEngine();
-        const markdown = engine.exportSessionMarkdown(state.session);
-        const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `germany-jobs-session-${String(state.session.id).slice(0, 8)}.md`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        return;
-      }
-      window.location.href = `api/sessions/${encodeURIComponent(state.sessionId)}/export?format=md`;
-    });
+    els.exportBtn.addEventListener('click', handleExportMarkdown);
+    if (els.exportStage4Btn) {
+      els.exportStage4Btn.addEventListener('click', handleExportMarkdown);
+    }
 
     els.resetBtn.addEventListener('click', async () => {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-      localStorage.removeItem(BROWSER_STATE_KEY);
-      state.sessionId = null;
-      await ensureSession();
+      if (!hasAnySessionData()) {
+        await performReset();
+        return;
+      }
+      if (els.resetModal && typeof els.resetModal.showModal === 'function') {
+        els.resetModal.showModal();
+      } else {
+        await performReset();
+      }
     });
 
+    if (els.resetModal) {
+      els.resetModalClose.addEventListener('click', () => els.resetModal.close());
+      els.cancelResetBtn.addEventListener('click', () => els.resetModal.close());
+      els.resetModal.addEventListener('click', (e) => {
+        if (e.target === els.resetModal) els.resetModal.close();
+      });
+      els.confirmResetBtn.addEventListener('click', async () => {
+        els.resetModal.close();
+        await performReset();
+      });
+    }
+
     els.loadSampleBtn.addEventListener('click', async () => {
+      els.cvFeedback.hidden = true;
       els.roleInput.value = SAMPLE_PROFILE.targetRole;
       els.germanSelect.value = SAMPLE_PROFILE.germanLevel;
       els.cvInput.value = SAMPLE_PROFILE.cvText;
@@ -747,7 +981,38 @@
         input.value = SAMPLE_PROFILE.jobAds[idx] || '';
       });
       await patchSessionFromInputs(true);
+      showGlobalFeedback('Loaded sample CV & German job postings (PII automatically scrubbed).');
     });
+
+    // Tab switching & WAI-ARIA keyboard navigation
+    els.stageTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        switchStage(Number(tab.dataset.stageTab), true, false);
+      });
+
+      tab.addEventListener('keydown', (e) => {
+        const current = Number(tab.dataset.stageTab);
+        let next = null;
+        if (e.key === 'ArrowRight') next = current === 4 ? 1 : current + 1;
+        else if (e.key === 'ArrowLeft') next = current === 1 ? 4 : current - 1;
+        else if (e.key === 'Home') next = 1;
+        else if (e.key === 'End') next = 4;
+        if (next !== null) {
+          e.preventDefault();
+          switchStage(next, true, true);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-go-stage]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchStage(Number(btn.dataset.goStage), true, true);
+        const tabs = document.querySelector('.stage-tabs-wrap');
+        if (tabs) tabs.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    window.addEventListener('hashchange', () => applyHashStage(true));
 
     document.addEventListener('click', (e) => {
       const trigger = e.target.closest('[data-open-policy]');
@@ -756,62 +1021,12 @@
       openPolicyModal(trigger.dataset.openPolicy);
     });
 
-    els.navPills.forEach((pill) => {
-      pill.addEventListener('click', (e) => {
-        const href = pill.getAttribute('href');
-        const target = href ? document.querySelector(href) : null;
-        if (!target) return;
-        e.preventDefault();
-        if (window.location.hash !== href) {
-          history.pushState(null, '', href);
-        }
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        setActiveStage(Number(pill.dataset.stageLink));
-      });
-    });
-
     if (els.policyModalClose && els.policyModal) {
       els.policyModalClose.addEventListener('click', () => els.policyModal.close());
       els.policyModal.addEventListener('click', (e) => {
         if (e.target === els.policyModal) els.policyModal.close();
       });
     }
-  }
-
-  function setActiveStage(activeStage) {
-    els.navPills.forEach((pill) => {
-      pill.classList.toggle('is-active', Number(pill.dataset.stageLink) === activeStage);
-    });
-  }
-
-  function updateActiveStagePill() {
-    const anchorY = 175;
-    let activeStage = 1;
-    for (const card of els.stageCards) {
-      const rect = card.getBoundingClientRect();
-      if (rect.top <= anchorY && rect.bottom > anchorY) {
-        activeStage = Number(card.dataset.stage);
-        break;
-      }
-      if (rect.top <= anchorY) {
-        activeStage = Number(card.dataset.stage);
-      }
-    }
-    setActiveStage(activeStage);
-  }
-
-  function initScrollSpy() {
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        updateActiveStagePill();
-        ticking = false;
-      });
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    updateActiveStagePill();
   }
 
   function escapeHtml(str) {
@@ -857,7 +1072,15 @@
       html.push('</tr></thead><tbody>');
       bodyRows.forEach((row) => {
         html.push('<tr>');
-        row.forEach((cell) => html.push(`<td>${formatInline(escapeHtml(cell))}</td>`));
+        row.forEach((cell, idx) => {
+          const trimmed = cell.trim();
+          if (idx === 1 && (trimmed === 'Pass' || trimmed === 'Needs Fix')) {
+            const cls = trimmed === 'Pass' ? 'is-pass' : 'is-fix';
+            html.push(`<td><span class="status-badge ${cls}">${escapeHtml(trimmed)}</span></td>`);
+          } else {
+            html.push(`<td>${formatInline(escapeHtml(cell))}</td>`);
+          }
+        });
         html.push('</tr>');
       });
       html.push('</tbody></table></div>');

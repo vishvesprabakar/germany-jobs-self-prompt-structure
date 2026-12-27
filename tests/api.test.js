@@ -109,6 +109,23 @@ test('full backend HTTP workflow: health, site-meta, session CRUD, sanitize, 4-s
     const run4 = await run4Res.json();
     assert.equal(run4.run.structured.totalChecks, 10);
 
+    // Running Stage 1 on an empty session must not mark Stage 1 completed
+    const emptySessionRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const emptySession = await emptySessionRes.json();
+    const emptyRunRes = await fetch(`${baseUrl}/api/stages/1/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: emptySession.session.id, mode: 'local' }),
+    });
+    assert.equal(emptyRunRes.status, 200);
+    const emptyRun = await emptyRunRes.json();
+    assert.equal(emptyRun.run.structured.needsInput, true);
+    assert.equal(emptyRun.session.completedStages.length, 0);
+
     // Export Markdown dossier
     const exportRes = await fetch(`${baseUrl}/api/sessions/${sessionId}/export?format=md`);
     assert.equal(exportRes.status, 200);

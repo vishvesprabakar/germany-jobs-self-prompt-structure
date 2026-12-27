@@ -259,7 +259,9 @@ function createApiRouter({ db, config }) {
         interactionId: result.interactionId,
       });
 
-      const refreshedSession = db.setStageCompleted(session.id, stageId, true);
+      const refreshedSession = result.structured?.needsInput
+        ? db.getSession(session.id)
+        : db.setStageCompleted(session.id, stageId, true);
 
       return res.json({
         run: savedRun,

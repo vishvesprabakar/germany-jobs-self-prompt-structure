@@ -122,7 +122,26 @@ test('localAnalyzer produces meaningful diagnostics across Stages 1-4 including 
 
   const r4 = runLocalStageAnalysis(4, session);
   assert.equal(r4.structured.totalChecks, 10);
+  assert.equal(r4.structured.needsInput, false);
   assert.match(r4.markdown, /\| Check \| Status \| Exact Action \|/);
+});
+
+test('localAnalyzer enforces empty-input guards across Stages 1-4 without fake passes', () => {
+  const emptySession = { targetRole: '', germanLevel: 'B1', cvText: '', jobAds: ['', '', ''] };
+  const s1 = runLocalStageAnalysis(1, emptySession);
+  assert.equal(s1.structured.needsInput, true);
+  assert.match(s1.markdown, /Input Required/);
+
+  const s2 = runLocalStageAnalysis(2, emptySession);
+  assert.equal(s2.structured.needsInput, true);
+  assert.doesNotMatch(s2.markdown, /Target Role \(Unspecified\)/);
+
+  const s3 = runLocalStageAnalysis(3, emptySession, { turn: 1 });
+  assert.equal(s3.structured.needsInput, true);
+
+  const s4 = runLocalStageAnalysis(4, emptySession);
+  assert.equal(s4.structured.needsInput, true);
+  assert.doesNotMatch(s4.markdown, /Pass/);
 });
 
 test('universal public/engine/*.js modules run cleanly in a browser-like global scope (GitHub Pages mode)', () => {

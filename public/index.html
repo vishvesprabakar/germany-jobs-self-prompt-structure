@@ -3,88 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Germany Jobs Self Prompt Structure — CV &amp; Prompt Workbench</title>
+  <title>Germany Jobs Self Prompt Structure — CV Workbench</title>
   <meta
     name="description"
-    content="An original 4-stage interactive CV optimization prompt structure and backend diagnostic workbench built for the German job market."
+    content="Open-source 4-stage CV optimization prompt structure and diagnostic workbench for German job applications."
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="site-header">
+  <a class="skip-link" href="#workspace">Skip to workbench</a>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="site-header" id="top">
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="Germany Jobs Self Prompt Structure Home">
-        <svg class="brand-mark" viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
-          <defs>
-            <linearGradient id="gj-accent" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#f4c142" />
-              <stop offset="100%" stop-color="#2a7a53" />
-            </linearGradient>
-          </defs>
-          <rect x="2" y="2" width="36" height="36" rx="10" fill="#13221d" stroke="url(#gj-accent)" stroke-width="1.8" />
-          <path d="M10 13h14M10 20h20M10 27h11" stroke="#f5f0e4" stroke-width="2.4" stroke-linecap="round" />
-          <path d="M26 27l3 3 5-6" stroke="#f4c142" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        <svg class="brand-mark" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="7" fill="#161817" stroke="#b87d14" stroke-width="1.5" />
+          <path d="M9 12h12M9 18h18M9 24h9" stroke="#f7f6f2" stroke-width="2.2" stroke-linecap="round" />
+          <path d="M22.5 24l2.5 2.5 4.5-5" stroke="#e5a91a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
         </svg>
         <span class="brand-text">
-          <span id="site-brand-title" class="brand-title">Germany Jobs Self Prompt Structure</span>
-          <span class="brand-sub">Original DACH CV Prompt &amp; Backend Workbench</span>
+          <span id="site-brand-title" class="brand-title">Germany Jobs</span>
+          <span class="brand-sub">CV Prompt Workbench</span>
         </span>
       </a>
 
       <div class="header-actions">
-        <span id="backend-status-pill" class="status-chip" title="Backend persistence and analysis status">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="backend-status-text">Connecting backend...</span>
-        </span>
-        <button type="button" id="btn-export-md" class="btn-ghost">Export .md</button>
-        <button type="button" id="btn-reset-session" class="btn-ghost">New Session</button>
+        <span id="backend-status-text" class="mode-tag">Browser mode</span>
+        <button type="button" id="btn-export-md" class="btn-header">Export .md</button>
+        <button type="button" id="btn-reset-session" class="btn-header">Reset</button>
       </div>
     </div>
   </header>
 
-  <main id="top">
-    <!-- Hero Band -->
-    <section class="hero-band">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="eyebrow-pill">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span>DACH Career Workbench &middot; 4-Stage Sequential Flow</span>
-          </div>
-          <h1>
-            Structure your CV for<br />
-            <span class="accent-gold">German hiring standards.</span>
-          </h1>
-          <p class="hero-lead">
-            Follow four structured stages in order—from an 8-second recruiter triage and German title mapping to
-            quantified bullet coaching and a 10-point ATS compliance audit. Copy any prompt into your favorite AI chat,
-            or run it directly through the built-in backend engine.
+  <main id="workspace">
+    <section class="intro-band">
+      <div class="container intro-inner">
+        <div class="intro-copy">
+          <h1>Prepare your CV for German applications.</h1>
+          <p class="intro-lead">
+            Strip personal details, align your role title with real German job postings, quantify recent work, and audit
+            against 10 German HR formatting standards.
           </p>
+        </div>
+        <div class="intro-meta">
+          <button type="button" id="btn-load-sample" class="btn-secondary">Load sample CV &amp; job ads</button>
+          <span id="progress-summary" class="progress-text">0 of 4 stages complete</span>
+        </div>
+      </div>
+      <div id="global-feedback" class="container global-feedback" role="status" hidden></div>
+    </section>
 
-          <div class="hero-cta-row">
-            <a href="#prompt-3" class="btn-outline-gold">Jump to Stage 3: Impact Numbers &darr;</a>
-            <button type="button" id="btn-load-sample" class="btn-link-light">Load sample CV &amp; ads</button>
+    <div class="container workbench-layout">
+      <!-- Profile & CV Setup Panel -->
+      <section class="setup-panel" aria-labelledby="setup-heading">
+        <div class="setup-head">
+          <div>
+            <h2 id="setup-heading">Profile &amp; CV Setup</h2>
+            <p id="setup-summary-line" class="setup-summary">Add your target role and paste plain-text CV content below.</p>
+          </div>
+          <div class="setup-head-actions">
+            <span id="save-indicator" class="save-status">Ready</span>
+            <button
+              type="button"
+              id="btn-toggle-setup"
+              class="btn-text"
+              aria-expanded="true"
+              aria-controls="setup-body"
+            >
+              Collapse
+            </button>
           </div>
         </div>
 
-        <aside class="setup-card" aria-label="Session Setup">
-          <div class="setup-card-header">
-            <h2>Session Setup</h2>
-            <span id="save-indicator" class="save-pill">Saved locally + SQLite</span>
-          </div>
-
-          <div class="setup-step">
-            <div class="setup-step-head">
-              <span class="step-num">1</span>
-              <label for="input-role">Target role &amp; German level</label>
-            </div>
-            <div class="role-row">
+        <div id="setup-body" class="setup-body">
+          <div class="profile-grid">
+            <div class="field-group">
+              <label for="input-role">Target role (English)</label>
               <input
                 type="text"
                 id="input-role"
@@ -92,375 +93,372 @@
                 placeholder="e.g. Backend Software Engineer, Data Analyst, Mechanical Engineer"
                 autocomplete="off"
               />
-              <select id="select-german" aria-label="German proficiency level">
+            </div>
+
+            <div class="field-group">
+              <label for="select-german">German level (CEFR)</label>
+              <select id="select-german">
                 <option value="None">No German</option>
-                <option value="A1">German A1</option>
-                <option value="A2">German A2</option>
-                <option value="B1" selected>German B1</option>
-                <option value="B2">German B2</option>
-                <option value="C1">German C1</option>
-                <option value="C2">German C2</option>
-                <option value="Native">Native / C2</option>
+                <option value="A1">A1 — Beginner</option>
+                <option value="A2">A2 — Elementary</option>
+                <option value="B1" selected>B1 — Intermediate</option>
+                <option value="B2">B2 — Upper Intermediate</option>
+                <option value="C1">C1 — Advanced</option>
+                <option value="C2">C2 — Proficient</option>
+                <option value="Native">Native</option>
               </select>
             </div>
           </div>
 
-          <div class="setup-step">
-            <div class="setup-step-head">
-              <span class="step-num">2</span>
-              <span>Choose your AI chat or use the built-in backend</span>
-            </div>
-            <div class="ai-launchers">
-              <a class="ai-pill" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &nearr;</a>
-              <a class="ai-pill" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini &nearr;</a>
-              <a class="ai-pill" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &nearr;</a>
-            </div>
-            <p class="setup-hint">
-              Stay in one chat thread so your CV context carries from Stage 1 through Stage 4—or click
-              <strong>Run in Backend</strong> on any stage card.
-            </p>
-          </div>
-
-          <div class="setup-step">
-            <div class="setup-step-head">
-              <span class="step-num">3</span>
-              <label for="input-cv">Paste CV &amp; auto-scrub personal details</label>
+          <div class="field-group cv-field-group">
+            <div class="cv-label-row">
+              <label for="input-cv">CV text (plain text — automatically scrubbed before saving)</label>
+              <span class="field-hint">Redacts emails, phones, street/PLZ addresses, birthdates, and IDs</span>
             </div>
             <textarea
               id="input-cv"
-              rows="5"
-              placeholder="Paste plain text from your CV here. Click 'Scrub PII & Save CV' to automatically redact phone numbers, emails, street addresses, and birthdates before saving or prompting."
+              rows="6"
+              placeholder="Paste plain text from your CV here, or click 'Load sample CV & job ads' above to test the workflow."
             ></textarea>
-            <div class="cv-actions-row">
-              <button type="button" id="btn-sanitize-cv" class="btn-forest">Scrub PII &amp; Save CV</button>
+            <div class="cv-toolbar">
+              <button type="button" id="btn-sanitize-cv" class="btn-primary">Scrub PII &amp; Save CV</button>
               <span id="pii-summary" class="pii-summary">No CV saved yet</span>
             </div>
-            <div id="pii-warnings" class="pii-warnings" hidden></div>
+            <div id="cv-feedback" class="inline-alert" role="alert" hidden></div>
+            <div id="pii-warnings" class="advisory-box" hidden></div>
           </div>
-        </aside>
+        </div>
+      </section>
+
+      <!-- 4-Stage Accessible Tab Bar -->
+      <div class="stage-tabs-wrap">
+        <div class="stage-tabs" role="tablist" aria-label="CV optimization stages">
+          <button
+            type="button"
+            id="tab-stage-1"
+            class="stage-tab is-active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="prompt-1"
+            data-stage-tab="1"
+          >
+            <span class="tab-index">1</span>
+            <span class="tab-text">Recruiter Scan</span>
+            <span class="tab-check" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            id="tab-stage-2"
+            class="stage-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="prompt-2"
+            tabindex="-1"
+            data-stage-tab="2"
+          >
+            <span class="tab-index">2</span>
+            <span class="tab-text">Role &amp; Keywords</span>
+            <span class="tab-check" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            id="tab-stage-3"
+            class="stage-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="prompt-3"
+            tabindex="-1"
+            data-stage-tab="3"
+          >
+            <span class="tab-index">3</span>
+            <span class="tab-text">Impact Metrics</span>
+            <span class="tab-check" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            id="tab-stage-4"
+            class="stage-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="prompt-4"
+            tabindex="-1"
+            data-stage-tab="4"
+          >
+            <span class="tab-index">4</span>
+            <span class="tab-text">Format Audit</span>
+            <span class="tab-check" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
-    </section>
 
-    <div class="band-fade-dark-to-light" aria-hidden="true"></div>
-
-    <!-- Light Prompt Stages Band -->
-    <section class="stages-band">
-      <div class="sticky-nav-wrap">
-        <nav class="stage-nav" aria-label="Prompt stages">
-          <span class="stage-nav-prefix">Stage</span>
-          <a href="#prompt-1" class="stage-pill is-active" data-stage-link="1">
-            <span class="pill-badge">1</span>
-            <span class="pill-label">8-sec Triage</span>
-          </a>
-          <a href="#prompt-2" class="stage-pill" data-stage-link="2">
-            <span class="pill-badge">2</span>
-            <span class="pill-label">Role &amp; Keywords</span>
-          </a>
-          <a href="#prompt-3" class="stage-pill" data-stage-link="3">
-            <span class="pill-badge">3</span>
-            <span class="pill-label">Impact Numbers</span>
-          </a>
-          <a href="#prompt-4" class="stage-pill" data-stage-link="4">
-            <span class="pill-badge">4</span>
-            <span class="pill-label">DE Format Audit</span>
-          </a>
-        </nav>
-      </div>
-
-      <div class="container stages-stack">
+      <!-- Stage Panels -->
+      <div class="stage-panels">
         <!-- Stage 1 -->
-        <article id="prompt-1" class="stage-card" data-stage="1">
-          <div class="stage-info">
-            <div class="stage-title-row">
-              <span class="stage-circle">1</span>
-              <div>
-                <p class="stage-eyebrow">Stage 1</p>
-                <h2>First-Pass German Recruiter Triage</h2>
-              </div>
-            </div>
+        <section
+          id="prompt-1"
+          class="stage-panel is-active"
+          role="tabpanel"
+          aria-labelledby="tab-stage-1"
+          data-stage="1"
+        >
+          <div class="stage-header">
+            <p class="stage-step-label">Stage 1 of 4</p>
+            <h2>First-Pass Recruiter Scan</h2>
             <p class="stage-desc">
-              Simulates how a busy German hiring manager or talent recruiter skims your CV in under eight seconds before
-              deciding whether to read further.
-            </p>
-            <p class="stage-outcome">
-              <strong>You receive</strong> an instant screening verdict, three immediate impressions, credibility doubts,
-              and your top three structural upgrades.
+              Test how a German hiring manager reads your CV at first glance: role fit, clarity, and top gaps before
+              rewriting anything.
             </p>
           </div>
 
-          <div class="stage-workbench">
-            <div class="prompt-box is-collapsed" data-prompt-box="1">
+          <div class="prompt-container">
+            <div class="prompt-toolbar">
+              <span class="prompt-label">Generated prompt</span>
+              <button type="button" class="btn-text btn-expand" data-toggle-expand="1" hidden>Show full prompt</button>
+            </div>
+            <div class="prompt-box" data-prompt-box="1">
               <pre id="prompt-preview-1" class="prompt-code"></pre>
-              <div class="prompt-fade" aria-hidden="true"></div>
             </div>
-            <button type="button" class="btn-expand" data-toggle-expand="1">Show full prompt &darr;</button>
-
-            <div class="stage-action-bar">
-              <button type="button" class="btn-copy" data-copy-stage="1">Copy prompt 1</button>
-              <button type="button" class="btn-run" data-run-stage="1">Run in Backend</button>
-              <span class="then-note">
-                <strong>Then</strong> paste in your chat with your scrubbed CV, or review the backend output below.
-              </span>
-            </div>
-
-            <div id="stage-result-1" class="backend-result" hidden></div>
           </div>
-        </article>
+
+          <div class="stage-actions">
+            <button type="button" class="btn-primary" data-copy-stage="1">Copy prompt</button>
+            <button type="button" class="btn-outline" data-run-stage="1">Run diagnostic</button>
+            <div class="external-ai">
+              <span>Use in:</span>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &#8599;</a>
+              <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini &#8599;</a>
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &#8599;</a>
+            </div>
+          </div>
+          <div id="stage-feedback-1" class="inline-feedback" role="status" hidden></div>
+
+          <div id="stage-result-1" class="diagnostic-output" hidden></div>
+
+          <div class="stage-footer-nav">
+            <span></span>
+            <button type="button" class="btn-text" data-go-stage="2">Next: Stage 2 — Role &amp; Keywords &rarr;</button>
+          </div>
+        </section>
 
         <!-- Stage 2 -->
-        <article id="prompt-2" class="stage-card" data-stage="2">
-          <div class="stage-info">
-            <div class="stage-title-row">
-              <span class="stage-circle">2</span>
-              <div>
-                <p class="stage-eyebrow">Stage 2</p>
-                <h2>German Role Title &amp; Keyword Mapping</h2>
-              </div>
-            </div>
+        <section
+          id="prompt-2"
+          class="stage-panel"
+          role="tabpanel"
+          aria-labelledby="tab-stage-2"
+          data-stage="2"
+          hidden
+        >
+          <div class="stage-header">
+            <p class="stage-step-label">Stage 2 of 4</p>
+            <h2>German Role Title &amp; Keyword Mapping</h2>
             <p class="stage-desc">
-              Benchmarks real German job postings against your experience to align your CV headline, search queries, and
-              ATS skill vocabulary.
+              Paste 1–3 real German job descriptions below to match German job titles, build search queries, and check
+              missing skill terms against your CV.
             </p>
-            <p class="stage-outcome">
-              <strong>You receive</strong> ranked German role titles, a bilingual CV header, five German job-board
-              search strings, and a truthful keyword gap check.
+            <p class="editorial-note">
+              Tip: Check the suggested German title on StepStone.de or LinkedIn Germany to verify active listings match
+              your experience.
             </p>
+          </div>
 
-            <div class="callout-box">
-              <span class="callout-icon" aria-hidden="true">&#9432;</span>
-              <div>
-                <strong>Validate on German boards:</strong> Search the suggested title on StepStone.de or LinkedIn
-                Germany. If active listings match your actual experience, adopt that title.
-              </div>
+          <div class="job-ads-grid">
+            <div class="field-group">
+              <label for="ad-input-1">Job posting 1</label>
+              <textarea id="ad-input-1" class="ad-input" data-ad-index="0" rows="3" placeholder="Paste job title and requirements from StepStone, LinkedIn DE, or XING..."></textarea>
             </div>
-
-            <div class="job-ads-group">
-              <label for="ad-input-1">Paste 2–3 German job postings</label>
-              <textarea id="ad-input-1" class="ad-input" data-ad-index="0" rows="2" placeholder="Posting 1 (from StepStone, LinkedIn DE, or XING)..."></textarea>
-              <textarea id="ad-input-2" class="ad-input" data-ad-index="1" rows="2" placeholder="Posting 2..."></textarea>
-              <textarea id="ad-input-3" class="ad-input" data-ad-index="2" rows="2" placeholder="Posting 3 (optional)..."></textarea>
+            <div class="field-group">
+              <label for="ad-input-2">Job posting 2 (optional)</label>
+              <textarea id="ad-input-2" class="ad-input" data-ad-index="1" rows="3" placeholder="Paste a second German posting for stronger keyword overlap..."></textarea>
+            </div>
+            <div class="field-group">
+              <label for="ad-input-3">Job posting 3 (optional)</label>
+              <textarea id="ad-input-3" class="ad-input" data-ad-index="2" rows="3" placeholder="Paste a third posting if comparing title variants..."></textarea>
             </div>
           </div>
 
-          <div class="stage-workbench">
-            <div class="prompt-box is-collapsed" data-prompt-box="2">
+          <div class="prompt-container">
+            <div class="prompt-toolbar">
+              <span class="prompt-label">Generated prompt</span>
+              <button type="button" class="btn-text btn-expand" data-toggle-expand="2" hidden>Show full prompt</button>
+            </div>
+            <div class="prompt-box" data-prompt-box="2">
               <pre id="prompt-preview-2" class="prompt-code"></pre>
-              <div class="prompt-fade" aria-hidden="true"></div>
             </div>
-            <button type="button" class="btn-expand" data-toggle-expand="2">Show full prompt &darr;</button>
-
-            <div class="stage-action-bar">
-              <button type="button" class="btn-copy" data-copy-stage="2">Copy prompt 2</button>
-              <button type="button" class="btn-run" data-run-stage="2">Run in Backend</button>
-              <span class="then-note">
-                <strong>Then</strong> paste into the same chat session, or run our backend parser directly.
-              </span>
-            </div>
-
-            <div id="stage-result-2" class="backend-result" hidden></div>
           </div>
-        </article>
+
+          <div class="stage-actions">
+            <button type="button" class="btn-primary" data-copy-stage="2">Copy prompt</button>
+            <button type="button" class="btn-outline" data-run-stage="2">Run diagnostic</button>
+            <div class="external-ai">
+              <span>Use in same chat:</span>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &#8599;</a>
+              <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini &#8599;</a>
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &#8599;</a>
+            </div>
+          </div>
+          <div id="stage-feedback-2" class="inline-feedback" role="status" hidden></div>
+
+          <div id="stage-result-2" class="diagnostic-output" hidden></div>
+
+          <div class="stage-footer-nav">
+            <button type="button" class="btn-text" data-go-stage="1">&larr; Back: Stage 1</button>
+            <button type="button" class="btn-text" data-go-stage="3">Next: Stage 3 — Impact Metrics &rarr;</button>
+          </div>
+        </section>
 
         <!-- Stage 3 -->
-        <article id="prompt-3" class="stage-card" data-stage="3">
-          <div class="stage-info">
-            <div class="stage-title-row">
-              <span class="stage-circle">3</span>
-              <div>
-                <p class="stage-eyebrow">Stage 3</p>
-                <h2>Two-Turn Impact Quantification Coach</h2>
-              </div>
-            </div>
+        <section
+          id="prompt-3"
+          class="stage-panel"
+          role="tabpanel"
+          aria-labelledby="tab-stage-3"
+          data-stage="3"
+          hidden
+        >
+          <div class="stage-header">
+            <p class="stage-step-label">Stage 3 of 4</p>
+            <h2>Quantify Recent Experience</h2>
             <p class="stage-desc">
-              Upgrades passive job duties in your recent roles into measurable results using a structured two-turn
-              interview—showing recruiters proof instead of adjectives.
+              Turn passive duties in your last two roles into concrete, measurable bullets through a focused two-step
+              interview.
             </p>
-            <p class="stage-outcome">
-              <strong>You receive</strong> targeted quantification questions first; once you answer, each bullet is
-              rewritten with concrete scale, speed, volume, or savings.
+            <p class="editorial-note">
+              Keep metrics factual: only enter real numbers or defensible estimates prefixed with &ldquo;approx.&rdquo;
+              or &ldquo;over&rdquo;.
             </p>
-
-            <div class="callout-box callout-guardrail">
-              <span class="callout-icon" aria-hidden="true">&#128737;</span>
-              <div>
-                <strong>Zero metric fabrication:</strong> Only use real figures or defensible interview-ready estimates
-                prefixed with &ldquo;approx.&rdquo; or &ldquo;over&rdquo;.
-              </div>
-            </div>
           </div>
 
-          <div class="stage-workbench">
-            <div class="prompt-box is-collapsed" data-prompt-box="3">
+          <div class="prompt-container">
+            <div class="prompt-toolbar">
+              <span class="prompt-label">Generated prompt</span>
+              <button type="button" class="btn-text btn-expand" data-toggle-expand="3" hidden>Show full prompt</button>
+            </div>
+            <div class="prompt-box" data-prompt-box="3">
               <pre id="prompt-preview-3" class="prompt-code"></pre>
-              <div class="prompt-fade" aria-hidden="true"></div>
             </div>
-            <button type="button" class="btn-expand" data-toggle-expand="3">Show full prompt &darr;</button>
-
-            <div class="stage-action-bar">
-              <button type="button" class="btn-copy" data-copy-stage="3">Copy prompt 3</button>
-              <button type="button" class="btn-run" data-run-stage="3">Run Phase 1: Audit Bullets</button>
-              <span class="then-note">
-                <strong>Then</strong> paste into the same chat and reply—or answer Phase 1 questions right below.
-              </span>
-            </div>
-
-            <div id="stage3-coach" class="stage3-coach" hidden>
-              <div class="coach-header">
-                <h3>Phase 2 Quantification Answers</h3>
-                <p>Enter real numbers or honest estimates (&ldquo;approx. 40 PRs/month&rdquo;), then click Rewrite Bullets.</p>
-              </div>
-              <div id="stage3-questions-list" class="coach-questions"></div>
-              <button type="button" id="btn-run-stage3-turn2" class="btn-forest">Run Phase 2: Rewrite Bullets</button>
-            </div>
-
-            <div id="stage-result-3" class="backend-result" hidden></div>
           </div>
-        </article>
+
+          <div class="stage-actions">
+            <button type="button" class="btn-primary" data-copy-stage="3">Copy prompt</button>
+            <button type="button" class="btn-outline" data-run-stage="3">Step 1: Audit bullets</button>
+            <div class="external-ai">
+              <span>Use in same chat:</span>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &#8599;</a>
+              <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini &#8599;</a>
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &#8599;</a>
+            </div>
+          </div>
+          <div id="stage-feedback-3" class="inline-feedback" role="status" hidden></div>
+
+          <div id="stage3-coach" class="coach-panel" hidden>
+            <div class="coach-head">
+              <h3>Step 2: Enter Your Numbers or Honest Estimates</h3>
+              <p>Answer whichever bullets you can quantify (e.g., &ldquo;approx. 40 tickets/week&rdquo;, &ldquo;cut deploy time by 35%&rdquo;), then rewrite.</p>
+            </div>
+            <div id="stage3-questions-list" class="coach-list"></div>
+            <button type="button" id="btn-run-stage3-turn2" class="btn-primary">Step 2: Rewrite bullets</button>
+          </div>
+
+          <div id="stage-result-3" class="diagnostic-output" hidden></div>
+
+          <div class="stage-footer-nav">
+            <button type="button" class="btn-text" data-go-stage="2">&larr; Back: Stage 2</button>
+            <button type="button" class="btn-text" data-go-stage="4">Next: Stage 4 — Format Audit &rarr;</button>
+          </div>
+        </section>
 
         <!-- Stage 4 -->
-        <article id="prompt-4" class="stage-card" data-stage="4">
-          <div class="stage-info">
-            <div class="stage-title-row">
-              <span class="stage-circle">4</span>
-              <div>
-                <p class="stage-eyebrow">Stage 4</p>
-                <h2>German Market &amp; ATS Compliance Check</h2>
-              </div>
-            </div>
+        <section
+          id="prompt-4"
+          class="stage-panel"
+          role="tabpanel"
+          aria-labelledby="tab-stage-4"
+          data-stage="4"
+          hidden
+        >
+          <div class="stage-header">
+            <p class="stage-step-label">Stage 4 of 4</p>
+            <h2>German CV &amp; ATS Format Audit</h2>
             <p class="stage-desc">
-              Audits your updated CV against 10 concrete German recruiter, chronology, CEFR language, privacy, and ATS
-              parsing standards before you start applying.
-            </p>
-            <p class="stage-outcome">
-              <strong>You receive</strong> a Pass / Needs Fix scorecard across all 10 German standards plus the three
-              highest-priority fixes before PDF export.
+              Verify your CV against 10 German hiring standards—length, reverse chronology, MM/YYYY dates, CEFR language
+              levels, privacy rules, and single-column PDF readiness.
             </p>
           </div>
 
-          <div class="stage-workbench">
-            <div class="prompt-box is-collapsed" data-prompt-box="4">
+          <div class="prompt-container">
+            <div class="prompt-toolbar">
+              <span class="prompt-label">Generated prompt</span>
+              <button type="button" class="btn-text btn-expand" data-toggle-expand="4" hidden>Show full prompt</button>
+            </div>
+            <div class="prompt-box" data-prompt-box="4">
               <pre id="prompt-preview-4" class="prompt-code"></pre>
-              <div class="prompt-fade" aria-hidden="true"></div>
             </div>
-            <button type="button" class="btn-expand" data-toggle-expand="4">Show full prompt &darr;</button>
+          </div>
 
-            <div class="stage-action-bar">
-              <button type="button" class="btn-copy" data-copy-stage="4">Copy prompt 4</button>
-              <button type="button" class="btn-run" data-run-stage="4">Run in Backend</button>
-              <span class="then-note">
-                <strong>Then</strong> apply any flagged fixes and export your final single-column PDF.
-              </span>
+          <div class="stage-actions">
+            <button type="button" class="btn-primary" data-copy-stage="4">Copy prompt</button>
+            <button type="button" class="btn-outline" data-run-stage="4">Run format audit</button>
+            <div class="external-ai">
+              <span>Use in same chat:</span>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &#8599;</a>
+              <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini &#8599;</a>
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &#8599;</a>
             </div>
-
-            <div id="stage-result-4" class="backend-result" hidden></div>
           </div>
-        </article>
+          <div id="stage-feedback-4" class="inline-feedback" role="status" hidden></div>
+
+          <div id="stage-result-4" class="diagnostic-output" hidden></div>
+
+          <div class="stage-footer-nav">
+            <button type="button" class="btn-text" data-go-stage="3">&larr; Back: Stage 3</button>
+            <button type="button" id="btn-export-from-stage4" class="btn-text">Export full dossier (.md)</button>
+          </div>
+        </section>
       </div>
-    </section>
-
-    <div class="band-fade-light-to-dark" aria-hidden="true"></div>
-
-    <!-- Closing Roadmap Band -->
-    <section class="closing-band">
-      <div class="container">
-        <div class="closing-head">
-          <p class="eyebrow-muted">Execution Checklist</p>
-          <h2>Your next 7 days.</h2>
-        </div>
-
-        <div class="roadmap-grid">
-          <div class="roadmap-card">
-            <span class="roadmap-num">01</span>
-            <h3>Finalize &amp; export your CV</h3>
-            <p>
-              Apply the Stage 3 bullet upgrades and Stage 4 compliance fixes, restore your contact header cleanly in your
-              document editor, and save as <code>Firstname_Lastname_CV.pdf</code>.
-            </p>
-          </div>
-          <div class="roadmap-card">
-            <span class="roadmap-num">02</span>
-            <h3>Align LinkedIn &amp; XING</h3>
-            <p>
-              Update your profile headline using the bilingual German/English title identified in Stage 2 so German
-              recruiters find you in inbound keyword searches.
-            </p>
-          </div>
-          <div class="roadmap-card">
-            <span class="roadmap-num">03</span>
-            <h3>Apply with precision</h3>
-            <p>
-              Target five carefully matched roles this week using tailored keywords rather than sending dozens of
-              unfocused applications.
-            </p>
-          </div>
-        </div>
-
-        <p class="closing-tagline">
-          Clear structure beats volume. <span class="accent-gold">Proof beats claims.</span>
-        </p>
-      </div>
-    </section>
+    </div>
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <div class="footer-brand-row">
-            <svg class="brand-mark" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
-              <rect x="2" y="2" width="36" height="36" rx="10" fill="#13221d" stroke="#e5a91a" stroke-width="1.8" />
-              <path d="M10 13h14M10 20h20M10 27h11" stroke="#f5f0e4" stroke-width="2.4" stroke-linecap="round" />
-              <path d="M26 27l3 3 5-6" stroke="#f4c142" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-            </svg>
-            <strong id="footer-site-name">Germany Jobs Self Prompt Structure</strong>
-          </div>
-          <p>
-            Free &amp; open-source 4-stage CV optimization workbench and diagnostic engine built specifically for the
-            German job market.
-          </p>
-        </div>
-
-        <div class="footer-links-col">
-          <button type="button" class="footer-cta-link" data-open-policy="copyright">
-            Open Source &middot; MIT License
-          </button>
-          <a class="footer-cta-link footer-cta-wa" href="#top">
-            Free to Use &middot; Back to Top &uarr;
-          </a>
-        </div>
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <strong id="footer-site-name">Germany Jobs Self Prompt Structure</strong>
+        <p id="footer-copyright-line">&copy; 2026 Germany Jobs Self Prompt Structure Contributors &middot; MIT License</p>
       </div>
-
-      <div class="footer-bottom">
-        <div class="footer-imprint">
-          <p id="footer-copyright-line">
-            &copy; 2026 Germany Jobs Self Prompt Structure Contributors &middot; Open Source (MIT License)
-          </p>
-          <p class="footer-reg">
-            Free to use, modify, and self-host for personal and community career preparation.
-          </p>
-        </div>
-
-        <nav class="footer-legal-nav" aria-label="Open source and policy links">
-          <button type="button" class="footer-legal-btn" data-open-policy="copyright">Open-Source &amp; Copyright</button>
-          <button type="button" class="footer-legal-btn" data-open-policy="privacy">Privacy Policy</button>
-          <button type="button" class="footer-legal-btn" data-open-policy="terms">Terms of Use</button>
-        </nav>
-      </div>
-
-      <p class="footer-disclaimer">
-        Independent open-source career tooling project. Verify all CV dates, qualifications, and CEFR language levels
-        truthfully. No employment placement guarantee.
-      </p>
+      <nav class="footer-nav" aria-label="Project policies">
+        <button type="button" class="footer-link-btn" data-open-policy="copyright">Open Source (MIT)</button>
+        <button type="button" class="footer-link-btn" data-open-policy="privacy">Privacy</button>
+        <button type="button" class="footer-link-btn" data-open-policy="terms">Terms</button>
+        <a class="footer-link-btn" href="#top">Back to top &uarr;</a>
+      </nav>
     </div>
   </footer>
 
-  <dialog id="policy-modal" class="policy-modal" aria-labelledby="policy-modal-title">
-    <div class="policy-modal-card">
-      <div class="policy-modal-head">
-        <h2 id="policy-modal-title">Copyright Policy</h2>
-        <button type="button" id="policy-modal-close" class="policy-close-btn" aria-label="Close dialog">&times;</button>
+  <!-- Policy Modal -->
+  <dialog id="policy-modal" class="modal-dialog" aria-labelledby="policy-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="policy-modal-title">Open-Source License</h2>
+        <button type="button" id="policy-modal-close" class="modal-close" aria-label="Close dialog">&times;</button>
       </div>
-      <div id="policy-modal-body" class="policy-modal-body"></div>
+      <div id="policy-modal-body" class="modal-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Reset Confirmation Modal -->
+  <dialog id="reset-modal" class="modal-dialog" aria-labelledby="reset-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="reset-modal-title">Reset current session?</h2>
+        <button type="button" id="reset-modal-close" class="modal-close" aria-label="Cancel reset">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>This clears your saved target role, CV text, job postings, and diagnostic results from this session.</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-reset" class="btn-outline">Cancel</button>
+        <button type="button" id="btn-confirm-reset" class="btn-danger">Clear session</button>
+      </div>
     </div>
   </dialog>
 
