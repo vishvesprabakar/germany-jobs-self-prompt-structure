@@ -1,0 +1,29 @@
+{
+  "name": "germany-jobs-self-prompt-structure",
+  "version": "1.0.0",
+  "description": "Germany Jobs Self Prompt Structure — a full-stack interactive 4-stage CV optimization prompt workbench and backend diagnostic engine tailored to the German job market.",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "germany-jobs",
+    "cv-optimization",
+    "self-prompt",
+    "ats",
+    "career-tools",
+    "prompt-engineering",
+    "express",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0"
+  }
+}
