@@ -1,5 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { sanitizeCvText } = require('../src/services/piiSanitizer');
 const { renderStagePrompt, listStageMeta } = require('../src/prompts/catalog');
 const { runLocalStageAnalysis } = require('../src/services/localAnalyzer');
@@ -120,4 +123,37 @@ test('localAnalyzer produces meaningful diagnostics across Stages 1-4 including 
   const r4 = runLocalStageAnalysis(4, session);
   assert.equal(r4.structured.totalChecks, 10);
   assert.match(r4.markdown, /\| Check \| Status \| Exact Action \|/);
+});
+
+test('universal public/engine/*.js modules run cleanly in a browser-like global scope (GitHub Pages mode)', () => {
+  const engineDir = path.resolve(__dirname, '../public/engine');
+  const sandbox = { globalThis: {} };
+  sandbox.window = sandbox.globalThis;
+  vm.createContext(sandbox);
+
+  for (const file of ['piiSanitizer.js', 'catalog.js', 'localAnalyzer.js', 'exporter.js']) {
+    const code = fs.readFileSync(path.join(engineDir, file), 'utf8');
+    vm.runInContext(code, sandbox);
+  }
+
+  const gjsps = sandbox.globalThis.GJSPS;
+  assert.equal(typeof gjsps.sanitizeCvText, 'function');
+  assert.equal(typeof gjsps.renderStagePrompt, 'function');
+  assert.equal(typeof gjsps.runLocalStageAnalysis, 'function');
+  assert.equal(typeof gjsps.exportSessionMarkdown, 'function');
+
+  const scrubbed = gjsps.sanitizeCvText('Contact: dev@example.com\n- Built REST APIs');
+  assert.equal(scrubbed.stats.emails, 1);
+  const analysis = gjsps.runLocalStageAnalysis(1, { targetRole: 'Engineer', cvText: scrubbed.sanitizedText });
+  assert.match(analysis.markdown, /Screening Verdict/);
+  const md = gjsps.exportSessionMarkdown({
+    id: 'pages-demo',
+    targetRole: 'Engineer',
+    germanLevel: 'B1',
+    completedStages: [1],
+    updatedAt: '2026-12-27T00:00:00Z',
+    cvText: scrubbed.sanitizedText,
+    runs: [],
+  });
+  assert.match(md, /Germany Jobs Self Prompt Structure/);
 });

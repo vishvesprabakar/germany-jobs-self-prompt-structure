@@ -1,5 +1,24 @@
 (() => {
   const SESSION_STORAGE_KEY = 'gjsps_session_id_v1';
+  const BROWSER_STATE_KEY = 'gjsps_browser_session_v1';
+
+  const DEFAULT_SITE_META = {
+    siteName: 'Germany Jobs Self Prompt Structure',
+    ownerName: 'Vishves Prabakar',
+    officialSiteUrl: 'https://github.com/vishvesprabakar',
+    registrationAddress:
+      'Operator Imprint: Independent Open-Source Release (Set OWNER_REGISTRATION_ADDRESS in .env for server hosting)',
+    whatsappConfigured: false,
+    whatsappDisplay: 'Not configured',
+    whatsappUrl: null,
+    copyrightPolicy: {
+      holder: 'Vishves Prabakar',
+      year: '2026',
+      license: 'MIT License',
+      statement:
+        'All UI architecture, custom SVG branding, prompt templates, and backend/browser engine code in Germany Jobs Self Prompt Structure are independently authored original works.',
+    },
+  };
 
   const SAMPLE_PROFILE = {
     targetRole: 'Backend Software Engineer',
@@ -35,10 +54,11 @@
   };
 
   const state = {
+    mode: 'server',
     sessionId: localStorage.getItem(SESSION_STORAGE_KEY) || null,
     session: null,
     prompts: {},
-    siteMeta: null,
+    siteMeta: DEFAULT_SITE_META,
     saveTimer: null,
   };
 
@@ -73,8 +93,80 @@
     loadSampleBtn: document.getElementById('btn-load-sample'),
   };
 
-  async function apiFetch(url, options = {}) {
-    const res = await fetch(url, {
+  function getSharedEngine() {
+    return window.GJSPS || {};
+  }
+
+  function buildLocalPromptMap(session) {
+    const engine = getSharedEngine();
+    const map = {};
+    if (!engine.listStageMeta || !engine.renderStagePrompt) return map;
+    for (const stage of engine.listStageMeta()) {
+      const full = engine.renderStagePrompt(stage.id, session, {
+        includeCvInline: true,
+        compactAdsPreview: false,
+      });
+      const preview = engine.renderStagePrompt(stage.id, session, {
+        includeCvInline: true,
+        compactAdsPreview: true,
+      });
+      map[stage.id] = {
+        promptText: full.promptText,
+        previewText: preview.promptText,
+        placeholders: full.placeholders,
+      };
+    }
+    return map;
+  }
+
+  function createFreshBrowserSession() {
+    const now = new Date().toISOString();
+    const id =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `local-${Date.now()}`;
+    return {
+      id,
+      targetRole: '',
+      germanLevel: 'B1',
+      experienceYears: '',
+      cvText: '',
+      redactionReport: {},
+      jobAds: ['', '', ''],
+      stage3Answers: {},
+      completedStages: [],
+      runs: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  function loadBrowserSession() {
+    try {
+      const raw = localStorage.getItem(BROWSER_STATE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.id) return parsed;
+      }
+    } catch {
+      // Ignore corrupt browser storage and start fresh
+    }
+    const fresh = createFreshBrowserSession();
+    saveBrowserSession(fresh);
+    return fresh;
+  }
+
+  function saveBrowserSession(session) {
+    session.updatedAt = new Date().toISOString();
+    localStorage.setItem(BROWSER_STATE_KEY, JSON.stringify(session));
+    return {
+      session,
+      prompts: buildLocalPromptMap(session),
+    };
+  }
+
+  async function apiFetch(path, options = {}) {
+    const res = await fetch(path, {
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       ...options,
     });
@@ -88,7 +180,8 @@
   async function init() {
     bindEvents();
     initScrollSpy();
-    await Promise.all([checkHealth(), loadSiteMeta()]);
+    await checkHealth();
+    await loadSiteMeta();
     await ensureSession();
     scrollToCurrentHash();
   }
@@ -104,52 +197,60 @@
     });
   }
 
+  function applySiteMeta(meta) {
+    state.siteMeta = meta;
+    if (els.siteBrandTitle && meta.siteName) {
+      els.siteBrandTitle.textContent = meta.siteName;
+    }
+    if (els.footerSiteName && meta.siteName) {
+      els.footerSiteName.textContent = meta.siteName;
+    }
+    if (els.footerOfficialSite && meta.officialSiteUrl) {
+      els.footerOfficialSite.href = meta.officialSiteUrl;
+      els.footerOfficialSite.textContent = `Official Owner Site (${meta.ownerName}) \u2197`;
+    }
+    if (els.footerRegistrationAddress && meta.registrationAddress) {
+      els.footerRegistrationAddress.textContent = meta.registrationAddress;
+    }
+    if (els.footerCopyrightLine && meta.copyrightPolicy) {
+      const cp = meta.copyrightPolicy;
+      els.footerCopyrightLine.textContent = `\u00a9 ${cp.year} ${meta.siteName} \u00b7 ${cp.holder} \u00b7 ${cp.license}`;
+    }
+    if (els.footerWhatsappLink) {
+      if (meta.whatsappConfigured && meta.whatsappUrl) {
+        els.footerWhatsappLink.href = meta.whatsappUrl;
+        els.footerWhatsappLink.target = '_blank';
+        els.footerWhatsappLink.rel = 'noopener noreferrer';
+        els.footerWhatsappLink.removeAttribute('data-open-policy');
+        els.footerWhatsappLink.textContent = `WhatsApp (${meta.whatsappDisplay}) \u2197`;
+      } else {
+        els.footerWhatsappLink.href = '#whatsapp-config';
+        els.footerWhatsappLink.removeAttribute('target');
+        els.footerWhatsappLink.dataset.openPolicy = 'contact';
+        els.footerWhatsappLink.textContent = 'WhatsApp Contact (Configure)';
+      }
+    }
+  }
+
   async function loadSiteMeta() {
+    if (state.mode === 'browser') {
+      applySiteMeta(DEFAULT_SITE_META);
+      return;
+    }
     try {
-      const meta = await apiFetch('/api/site-meta');
-      state.siteMeta = meta;
-      if (els.siteBrandTitle && meta.siteName) {
-        els.siteBrandTitle.textContent = meta.siteName;
-      }
-      if (els.footerSiteName && meta.siteName) {
-        els.footerSiteName.textContent = meta.siteName;
-      }
-      if (els.footerOfficialSite && meta.officialSiteUrl) {
-        els.footerOfficialSite.href = meta.officialSiteUrl;
-        els.footerOfficialSite.textContent = `Official Owner Site (${meta.ownerName}) \u2197`;
-      }
-      if (els.footerRegistrationAddress && meta.registrationAddress) {
-        els.footerRegistrationAddress.textContent = meta.registrationAddress;
-      }
-      if (els.footerCopyrightLine && meta.copyrightPolicy) {
-        const cp = meta.copyrightPolicy;
-        els.footerCopyrightLine.textContent = `\u00a9 ${cp.year} ${meta.siteName} \u00b7 ${cp.holder} \u00b7 ${cp.license}`;
-      }
-      if (els.footerWhatsappLink) {
-        if (meta.whatsappConfigured && meta.whatsappUrl) {
-          els.footerWhatsappLink.href = meta.whatsappUrl;
-          els.footerWhatsappLink.target = '_blank';
-          els.footerWhatsappLink.rel = 'noopener noreferrer';
-          els.footerWhatsappLink.removeAttribute('data-open-policy');
-          els.footerWhatsappLink.textContent = `WhatsApp (${meta.whatsappDisplay}) \u2197`;
-        } else {
-          els.footerWhatsappLink.href = '#whatsapp-config';
-          els.footerWhatsappLink.removeAttribute('target');
-          els.footerWhatsappLink.dataset.openPolicy = 'contact';
-          els.footerWhatsappLink.textContent = 'WhatsApp Contact (Configure)';
-        }
-      }
+      const meta = await apiFetch('api/site-meta');
+      applySiteMeta(meta);
     } catch {
-      // Keep safe HTML defaults if offline
+      applySiteMeta(DEFAULT_SITE_META);
     }
   }
 
   function openPolicyModal(kind) {
     if (!els.policyModal) return;
-    const meta = state.siteMeta || {};
+    const meta = state.siteMeta || DEFAULT_SITE_META;
     const siteName = meta.siteName || 'Germany Jobs Self Prompt Structure';
     const ownerName = meta.ownerName || 'Vishves Prabakar';
-    const cp = meta.copyrightPolicy || {};
+    const cp = meta.copyrightPolicy || DEFAULT_SITE_META.copyrightPolicy;
 
     let title = 'Copyright Policy';
     const paragraphs = [];
@@ -159,15 +260,15 @@
       paragraphs.push(
         `Copyright \u00a9 ${cp.year || '2026'} ${cp.holder || ownerName}. Released under the ${cp.license || 'MIT License'}.`,
         cp.statement ||
-          `All UI code, original SVG branding, 4-stage prompt templates, and Node.js/SQLite backend logic in ${siteName} are independently written works.`,
+          `All UI code, original SVG branding, 4-stage prompt templates, and backend logic in ${siteName} are independently written works.`,
         `No third-party consultancy names, logos, proprietary copy, registration IDs, or phone numbers are included. Reuse and modification are permitted under the terms of the MIT License.`
       );
     } else if (kind === 'privacy') {
-      title = 'Privacy & Server-Side Redaction Policy';
+      title = 'Privacy & PII Redaction Policy';
       paragraphs.push(
-        `${siteName} runs a privacy-first backend. Before storing pasted CV content in SQLite, the server-side sanitizer automatically redacts email addresses, phone numbers, street/PLZ addresses, dates of birth, and ID numbers.`,
-        `This application runs without third-party advertising cookies or analytics scripts. Session state is persisted locally in your browser storage and the application's SQLite database.`,
-        `If you configure GEMINI_API_KEY on your server to enable live Gemini execution, prompts are sent directly from your server to the Google Gemini API; otherwise, all 4 stages execute 100% locally via the built-in heuristic analyzer.`
+        `${siteName} runs a privacy-first PII redactor before saving CV text: email addresses, phone numbers, street/PLZ addresses, dates of birth, and ID numbers are automatically stripped.`,
+        `This application runs without third-party advertising cookies or analytics scripts. Session state is stored in your local browser storage (on GitHub Pages) or your local Node.js/SQLite server.`,
+        `If you run the Node.js server with GEMINI_API_KEY configured, prompts are sent directly from your server to the Google Gemini API; otherwise, all 4 stages execute locally via the built-in heuristic engine.`
       );
     } else if (kind === 'terms') {
       title = 'Terms of Use';
@@ -180,10 +281,10 @@
       paragraphs.push(
         `Operator: ${ownerName}`,
         `Official Owner Site: ${meta.officialSiteUrl || 'https://github.com/vishvesprabakar'}`,
-        `Registration Imprint: ${meta.registrationAddress || 'Set OWNER_REGISTRATION_ADDRESS in .env'}`,
+        `Registration Imprint: ${meta.registrationAddress || DEFAULT_SITE_META.registrationAddress}`,
         meta.whatsappConfigured
           ? `WhatsApp Contact: ${meta.whatsappDisplay}`
-          : `To activate your own direct WhatsApp link in the footer, set OWNER_WHATSAPP_NUMBER (country code + digits, e.g. 491700000000) in your server .env file and restart the backend.`
+          : `To activate your own direct WhatsApp link in the footer, set OWNER_WHATSAPP_NUMBER (country code + digits, e.g. 491700000000) in your server .env file and run the Node backend.`
       );
     }
 
@@ -204,20 +305,35 @@
 
   async function checkHealth() {
     try {
-      const health = await apiFetch('/api/health');
-      const engineLabel = health.aiConfigured
-        ? `SQLite + Gemini (${health.model})`
-        : 'SQLite + Built-in Engine';
-      els.backendStatusText.textContent = engineLabel;
+      const health = await apiFetch('api/health');
+      if (health && health.ok) {
+        state.mode = 'server';
+        const engineLabel = health.aiConfigured
+          ? `SQLite + Gemini (${health.model})`
+          : 'SQLite + Built-in Engine';
+        els.backendStatusText.textContent = engineLabel;
+        els.saveIndicator.textContent = 'Synced with SQLite';
+        return;
+      }
     } catch {
-      els.backendStatusText.textContent = 'Backend offline';
+      // Fall through to browser-native static mode (e.g. GitHub Pages)
     }
+    state.mode = 'browser';
+    els.backendStatusText.textContent = 'Browser Engine (Static)';
+    els.saveIndicator.textContent = 'Saved in browser';
   }
 
   async function ensureSession() {
+    if (state.mode === 'browser') {
+      const session = loadBrowserSession();
+      state.sessionId = session.id;
+      applyServerPayload(saveBrowserSession(session));
+      return;
+    }
+
     if (state.sessionId) {
       try {
-        const data = await apiFetch(`/api/sessions/${encodeURIComponent(state.sessionId)}`);
+        const data = await apiFetch(`api/sessions/${encodeURIComponent(state.sessionId)}`);
         applyServerPayload(data);
         return;
       } catch {
@@ -226,7 +342,7 @@
       }
     }
 
-    const created = await apiFetch('/api/sessions', {
+    const created = await apiFetch('api/sessions', {
       method: 'POST',
       body: JSON.stringify({ germanLevel: 'B1' }),
     });
@@ -321,7 +437,11 @@
     }
 
     const latestStage3Turn1 = runs.find((r) => r.stageId === 3 && r.turn === 1);
-    if (latestStage3Turn1 && Array.isArray(latestStage3Turn1.structured?.items) && latestStage3Turn1.structured.items.length > 0) {
+    if (
+      latestStage3Turn1 &&
+      Array.isArray(latestStage3Turn1.structured?.items) &&
+      latestStage3Turn1.structured.items.length > 0
+    ) {
       renderStage3Coach(latestStage3Turn1.structured.items);
     } else {
       els.stage3Coach.hidden = true;
@@ -413,6 +533,33 @@
   async function patchSessionFromInputs(sanitizeCv = false) {
     if (!state.sessionId) return;
     const jobAds = els.adInputs.map((el) => el.value);
+
+    if (state.mode === 'browser') {
+      const session = state.session || loadBrowserSession();
+      session.targetRole = els.roleInput.value.trim();
+      session.germanLevel = els.germanSelect.value;
+      session.jobAds = jobAds;
+
+      if (sanitizeCv) {
+        const incoming = els.cvInput.value;
+        if (incoming.trim() !== (session.cvText || '').trim() || !session.redactionReport?.stats) {
+          const engine = getSharedEngine();
+          const scrubbed = engine.sanitizeCvText(incoming);
+          session.cvText = scrubbed.sanitizedText;
+          session.redactionReport = { stats: scrubbed.stats, warnings: scrubbed.warnings };
+        }
+        els.cvInput.value = session.cvText || '';
+        renderPiiStatus(session.redactionReport);
+      }
+
+      const payload = saveBrowserSession(session);
+      state.session = payload.session;
+      state.prompts = payload.prompts;
+      renderPromptPreviews();
+      els.saveIndicator.textContent = 'Saved in browser';
+      return;
+    }
+
     const payload = {
       targetRole: els.roleInput.value,
       germanLevel: els.germanSelect.value,
@@ -424,7 +571,7 @@
       payload.autoSanitize = true;
     }
 
-    const updated = await apiFetch(`/api/sessions/${encodeURIComponent(state.sessionId)}`, {
+    const updated = await apiFetch(`api/sessions/${encodeURIComponent(state.sessionId)}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
@@ -447,7 +594,7 @@
     const origText = btn ? btn.textContent : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Running backend...';
+      btn.textContent = state.mode === 'browser' ? 'Running analysis...' : 'Running backend...';
     }
 
     try {
@@ -459,23 +606,59 @@
         });
       }
 
-      const data = await apiFetch(`/api/stages/${stageId}/run`, {
-        method: 'POST',
-        body: JSON.stringify({
-          sessionId: state.sessionId,
+      if (state.mode === 'browser') {
+        const engine = getSharedEngine();
+        const session = state.session || loadBrowserSession();
+        if (Object.keys(answers).length > 0) {
+          session.stage3Answers = { ...(session.stage3Answers || {}), ...answers };
+        }
+        const rendered = engine.renderStagePrompt(stageId, session, {
+          includeCvInline: true,
+          attachCvInStage2: true,
+          attachCvInStage3: true,
+          attachCvInStage4: true,
+          answers: turn === 2 ? session.stage3Answers : {},
+        });
+        const analysis = engine.runLocalStageAnalysis(stageId, session, {
           turn,
-          answers,
-          mode: 'auto',
-        }),
-      });
+          answers: session.stage3Answers,
+        });
+        const run = {
+          id: Date.now(),
+          sessionId: session.id,
+          stageId,
+          turn,
+          engine: 'browser-heuristic',
+          renderedPrompt: rendered.promptText,
+          responseMarkdown: analysis.markdown,
+          structured: analysis.structured,
+          createdAt: new Date().toISOString(),
+        };
+        session.runs = [run, ...(session.runs || [])].slice(0, 40);
+        const completedSet = new Set(session.completedStages || []);
+        completedSet.add(stageId);
+        session.completedStages = Array.from(completedSet).sort((a, b) => a - b);
 
-      applyServerPayload(data);
+        applyServerPayload(saveBrowserSession(session));
+      } else {
+        const data = await apiFetch(`api/stages/${stageId}/run`, {
+          method: 'POST',
+          body: JSON.stringify({
+            sessionId: state.sessionId,
+            turn,
+            answers,
+            mode: 'auto',
+          }),
+        });
+        applyServerPayload(data);
+      }
+
       const resultEl = document.getElementById(`stage-result-${stageId}`);
       if (resultEl) {
         resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     } catch (err) {
-      alert(`Backend run error: ${err.message}`);
+      alert(`Run error: ${err.message}`);
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -500,7 +683,6 @@
       }
     });
 
-    // Hide floating pill bar while typing in any textarea so focus stays unobstructed
     document.addEventListener('focusin', (e) => {
       if (e.target && e.target.tagName === 'TEXTAREA' && els.stickyWrap) {
         els.stickyWrap.classList.add('is-typing');
@@ -512,7 +694,6 @@
       }
     });
 
-    // Expand / collapse prompt previews
     document.querySelectorAll('[data-toggle-expand]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.toggleExpand;
@@ -523,7 +704,6 @@
       });
     });
 
-    // Copy prompt & mark stage done in backend
     document.querySelectorAll('[data-copy-stage]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const stageId = Number(btn.dataset.copyStage);
@@ -532,7 +712,6 @@
         try {
           await navigator.clipboard.writeText(promptText);
         } catch {
-          // Fallback selection copy
           const ta = document.createElement('textarea');
           ta.value = promptText;
           document.body.appendChild(ta);
@@ -549,9 +728,15 @@
           btn.classList.remove('is-copied');
         }, 1800);
 
-        if (state.sessionId) {
+        if (state.mode === 'browser' && state.session) {
+          const completedSet = new Set(state.session.completedStages || []);
+          completedSet.add(stageId);
+          state.session.completedStages = Array.from(completedSet).sort((a, b) => a - b);
+          saveBrowserSession(state.session);
+          renderCompletionChecks();
+        } else if (state.sessionId) {
           const data = await apiFetch(
-            `/api/sessions/${encodeURIComponent(state.sessionId)}/stages/${stageId}/complete`,
+            `api/sessions/${encodeURIComponent(state.sessionId)}/stages/${stageId}/complete`,
             { method: 'POST', body: JSON.stringify({ completed: true }) }
           );
           state.session = data.session;
@@ -560,7 +745,6 @@
       });
     });
 
-    // Backend stage run buttons
     document.querySelectorAll('[data-run-stage]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const stageId = Number(btn.dataset.runStage);
@@ -572,11 +756,26 @@
 
     els.exportBtn.addEventListener('click', () => {
       if (!state.sessionId) return;
-      window.location.href = `/api/sessions/${encodeURIComponent(state.sessionId)}/export?format=md`;
+      if (state.mode === 'browser' && state.session) {
+        const engine = getSharedEngine();
+        const markdown = engine.exportSessionMarkdown(state.session);
+        const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `germany-jobs-session-${String(state.session.id).slice(0, 8)}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        return;
+      }
+      window.location.href = `api/sessions/${encodeURIComponent(state.sessionId)}/export?format=md`;
     });
 
     els.resetBtn.addEventListener('click', async () => {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(BROWSER_STATE_KEY);
       state.sessionId = null;
       await ensureSession();
     });
@@ -656,7 +855,6 @@
     updateActiveStagePill();
   }
 
-  // Safe HTML escaping + compact Markdown formatter (headings, lists, code, bold, blockquotes, tables)
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')

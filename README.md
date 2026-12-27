@@ -1,6 +1,9 @@
 # Germany Jobs Self Prompt Structure
 
-An original, open-source, full-stack **4-Stage CV Optimization Prompt Workbench & Diagnostic Backend** tailored to German (`DACH`) recruiting, formatting, and ATS standards.
+**Live GUI (GitHub Pages):** https://vishvesprabakar.github.io/germany-jobs-self-prompt-structure/  
+**Direct Link to Stage 3:** https://vishvesprabakar.github.io/germany-jobs-self-prompt-structure/#prompt-3
+
+An original, open-source, full-stack **4-Stage CV Optimization Prompt Workbench & Diagnostic Backend** tailored to German (`DACH`) recruiting, formatting, and ATS standards. Runs seamlessly **both on GitHub Pages** (client-side browser engine + `localStorage`) and **full-stack locally/on a Node host** (`Node.js + Express 5 + SQLite + optional Gemini API`).
 
 ## Key Capabilities
 
