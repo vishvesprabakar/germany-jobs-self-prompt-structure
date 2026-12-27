@@ -68,7 +68,7 @@ test('catalog renders all 4 original stages cleanly with injected variables', ()
   assert.match(s1.promptText, /German level: B2/);
 
   const s2Compact = renderStagePrompt(2, session, { compactAdsPreview: true });
-  assert.match(s2Compact.promptText, /characters ready for analysis/);
+  assert.match(s2Compact.promptText, /Attached — \d+ chars \| "Ad one Node\.js Kubernetes"/);
 
   const s3WithAnswers = renderStagePrompt(3, session);
   assert.match(s3WithAnswers.promptText, /approx\. 140k daily requests/);
@@ -175,4 +175,82 @@ test('universal public/engine/*.js modules run cleanly in a browser-like global 
     runs: [],
   });
   assert.match(md, /Germany Jobs Self Prompt Structure/);
+});
+
+test('Stage 2 handles 3 realistic German job ads with boilerplate headers, skills, languages, and verbatim prompt assembly', () => {
+  const { extractJobTitleFromAd, extractJobSkills } = require('../src/services/localAnalyzer');
+
+  const ad1 = [
+    'About the job',
+    'Posted 2 days ago',
+    'Alpha Robotics GmbH',
+    'Konstruktionsingenieur Maschinenbau (m/w/d) — Stuttgart',
+    'Requirements: SolidWorks, Siemens NX, FEM, GD&T, FMEA, DIN standards.',
+    'Benefits: flexible hours, salary bonus, vacation days, modern office, company culture.',
+    'Languages: German B2 and English fluent required.',
+  ].join('\n');
+
+  const ad2 = [
+    'Job Description',
+    'Beta Automotive AG',
+    'Entwicklungsingenieur Mechanik (m/w/d) — München',
+    'We seek strong experience in CATIA, SolidWorks, ANSYS, DFMEA, ISO 9001, and GD&T.',
+    'Apply now for full-time permanent contract with hybrid homeoffice.',
+  ].join('\n');
+
+  const ad3 = [
+    'Skip to main content',
+    'CAD Design Engineer (m/f/d)',
+    'Core stack: SolidWorks, Creo, Teamcenter PLM, FMEA, tolerance analysis.',
+    'Benefits: Deutschlandticket, JobRad, pension, training.',
+  ].join('\n');
+
+  assert.equal(extractJobTitleFromAd(ad1), 'Konstruktionsingenieur Maschinenbau (m/w/d) — Stuttgart');
+  assert.equal(extractJobTitleFromAd(ad2), 'Entwicklungsingenieur Mechanik (m/w/d) — München');
+  assert.equal(extractJobTitleFromAd(ad3), 'CAD Design Engineer (m/f/d)');
+
+  const skills = extractJobSkills([ad1, ad2, ad3]).map((s) => s.term);
+  assert.ok(skills.includes('SolidWorks'));
+  assert.ok(skills.includes('CATIA'));
+  assert.ok(skills.includes('FMEA'));
+  assert.ok(skills.includes('GD&T'));
+  assert.ok(skills.includes('ISO 9001'));
+  // Ensure boilerplate words never leak into skill output
+  assert.equal(skills.some((s) => /^(benefits|flexible|salary|stuttgart|munich|company|hybrid)$/i.test(s)), false);
+
+  const session = {
+    targetRole: 'Mechanical Engineer',
+    germanLevel: 'B1',
+    cvText: 'Mechanical Engineer\nSkills: SolidWorks, AutoCAD, FMEA\nLanguages: English (C1), German (B1)',
+    jobAds: [ad1, ad2, ad3],
+  };
+
+  // Full prompt must contain verbatim text from ALL 3 pasted job ads (+ CV when requested)
+  const fullPrompt = renderStagePrompt(2, session, {
+    compactAdsPreview: false,
+    attachCvInStage2: true,
+  }).promptText;
+  assert.match(fullPrompt, /Alpha Robotics GmbH/);
+  assert.match(fullPrompt, /Beta Automotive AG/);
+  assert.match(fullPrompt, /Teamcenter PLM/);
+  assert.match(fullPrompt, /--- ANONYMIZED CV ---/);
+
+  // Non-contiguous ads (slot 1 + slot 3) should renumber cleanly without empty slot 2 placeholder
+  const sparsePrompt = renderStagePrompt(
+    2,
+    { ...session, jobAds: [ad1, '', ad3] },
+    { compactAdsPreview: false }
+  ).promptText;
+  assert.match(sparsePrompt, /Job Posting 1:/);
+  assert.match(sparsePrompt, /Job Posting 2:/);
+  assert.doesNotMatch(sparsePrompt, /\[Paste a second German job ad/);
+
+  const diagnostic = runLocalStageAnalysis(2, session);
+  assert.equal(diagnostic.structured.adsAnalyzed, 3);
+  assert.match(diagnostic.markdown, /Konstruktionsingenieur Maschinenbau/);
+  assert.match(diagnostic.markdown, /Entwicklungsingenieur Mechanik/);
+  assert.match(diagnostic.markdown, /CAD Design Engineer/);
+  assert.match(diagnostic.markdown, /German: B2/);
+  assert.match(diagnostic.markdown, /SolidWorks \(3\/3 ads\)/);
+  assert.doesNotMatch(diagnostic.markdown, /About the job|Alpha Robotics GmbH/);
 });

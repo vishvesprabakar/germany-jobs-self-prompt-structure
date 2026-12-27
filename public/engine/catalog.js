@@ -148,38 +148,60 @@
           : '--- ANONYMIZED CV ---\n[Paste your anonymized CV text here — omit phone, email, street address, and date of birth]',
       ].join('\n');
     } else if (stage.id === 2) {
-      const formattedAds = jobAds
-        .map((ad, index) => {
-          const cleaned = String(ad || '').trim();
-          const label = `Posting ${index + 1}${index === 2 ? ' (Optional)' : ''}`;
-          if (!cleaned) {
-            return `${label}: [Paste German or English job advertisement from StepStone / LinkedIn DE / XING here]`;
-          }
-          if (options.compactAdsPreview) {
-            return `${label}: [Attached — ${cleaned.length} characters ready for analysis]`;
-          }
-          return `${label}:\n"""\n${cleaned}\n"""`;
-        })
-        .join('\n\n');
+      const nonEmptyAds = jobAds
+        .map((ad, index) => ({ raw: String(ad || '').trim(), slot: index + 1 }))
+        .filter((item) => item.raw.length > 0);
+
+      let formattedAds = '';
+      if (nonEmptyAds.length === 0) {
+        formattedAds = [
+          'Job Posting 1: [Paste a German or English job ad above]',
+          'Job Posting 2: [Paste a second German job ad above]',
+        ].join('\n\n');
+      } else {
+        formattedAds = nonEmptyAds
+          .map((item, idx) => {
+            const label = `Job Posting ${idx + 1}`;
+            if (options.compactAdsPreview) {
+              const snippetLine =
+                item.raw
+                  .split(/\r?\n/)
+                  .map((l) => l.trim())
+                  .find((l) => l.length >= 4) || '';
+              const preview =
+                snippetLine.length > 90 ? `${snippetLine.slice(0, 87)}...` : snippetLine;
+              return `${label}: [Attached \u2014 ${item.raw.length} chars${preview ? ` | "${preview}"` : ''}]`;
+            }
+            return `${label}:\n"""\n${item.raw}\n"""`;
+          })
+          .join('\n\n');
+      }
+
+      const cvAttachedNote =
+        includeCv && options.attachCvInStage2
+          ? 'Compare the job postings below against the anonymized CV attached at the end.'
+          : 'My CV is earlier in this chat. Compare the job postings below against my CV.';
 
       promptText = [
-        'Using my CV from this session and the German job market postings below, map my profile to accurate German role terminology.',
+        'Act as a recruiter in Germany who knows standard German and English job titles across German hiring portals.',
         '',
-        `Intended target role: ${targetRole}`,
-        `Current German proficiency: ${germanLevel}`,
+        `Target role (in English): ${targetRole}`,
+        `Current German proficiency (CEFR): ${germanLevel}`,
         '',
-        'Job Advertisements for Benchmarking:',
+        cvAttachedNote,
+        '',
+        'German Job Postings to Benchmark:',
         formattedAds,
         '',
-        'Deliver the following four outputs:',
-        '1. German Title Alignment: Identify the 2-3 most accurate German/English job titles used across these postings and indicate which aligns best with my verified background.',
-        '2. Bilingual CV Headline: Draft one clean header title combining the German market title and English equivalent (e.g., "Projektleiter Operations / Operations Project Lead").',
-        '3. Five Job-Board Search Queries: Provide 5 ready-to-use search strings (German, English, and mixed) tailored for StepStone, LinkedIn Germany, and XING.',
-        '4. Truthful Keyword Gap Check: Compare tools, standards, certifications, and domain phrases across the postings against my CV. Group into "Already Proven", "Needs Clearer Phrasing", and "Genuine Skill Gap (do not claim unless true)".',
-        includeCv && options.attachCvInStage2 ? `\n--- ANONYMIZED CV ---\n${cvText}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
+        'Deliver these four outputs:',
+        '1. German Title Alignment: List the exact German and English job titles used across the postings above, and tell me which title best fits my actual experience.',
+        '2. CV Headline Line: Write one clean headline to place under my name (German title paired with English equivalent if common in the postings).',
+        '3. Five Job-Board Search Queries: Provide 5 ready-to-use search strings (German, English, and mixed) for StepStone.de, LinkedIn Germany, and XING.',
+        '4. Truthful Keyword Gap Check: Group the technical skills, tools, standards, certifications, and language requirements across these postings into: "Already Proven in CV", "Needs Clearer Phrasing", and "Missing (do not add unless genuinely true)".',
+        includeCv && options.attachCvInStage2
+          ? `\n--- ANONYMIZED CV ---\n${cvText}`
+          : '\n--- ANONYMIZED CV (only paste here if starting a new chat) ---\n[Optional if continuing the Stage 1 chat]',
+      ].join('\n');
     } else if (stage.id === 3) {
       const answers = options.answers || session.stage3Answers || {};
       const answerEntries = Object.entries(answers).filter(([, v]) => String(v || '').trim().length > 0);

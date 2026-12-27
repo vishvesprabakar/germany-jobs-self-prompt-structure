@@ -78,6 +78,16 @@
     piiSummary: document.getElementById('pii-summary'),
     piiWarnings: document.getElementById('pii-warnings'),
     adInputs: Array.from(document.querySelectorAll('.ad-input')),
+    adStatuses: [
+      document.getElementById('ad-status-1'),
+      document.getElementById('ad-status-2'),
+      document.getElementById('ad-status-3'),
+    ],
+    promptLabel2: document.getElementById('prompt-label-2'),
+    optAttachCv2: document.getElementById('opt-attach-cv-2'),
+    optAttachCv3: document.getElementById('opt-attach-cv-3'),
+    optAttachCv4: document.getElementById('opt-attach-cv-4'),
+    optFullAdsPreview: document.getElementById('opt-full-ads-preview'),
     stageTabs: Array.from(document.querySelectorAll('[data-stage-tab]')),
     stagePanels: Array.from(document.querySelectorAll('.stage-panel')),
     stage3Coach: document.getElementById('stage3-coach'),
@@ -341,15 +351,59 @@
     els.setupSummaryLine.textContent = parts.join(' \u00b7 ');
   }
 
-  function renderPromptPreviews() {
+  function updateAdStatuses() {
+    let attachedCount = 0;
+    els.adInputs.forEach((input, idx) => {
+      const val = input.value.trim();
+      const statusEl = els.adStatuses[idx];
+      if (!statusEl) return;
+      if (val.length > 0) {
+        attachedCount += 1;
+        statusEl.textContent = `\u2713 Attached (${val.length} chars)`;
+        statusEl.classList.add('is-attached');
+      } else {
+        statusEl.textContent = 'Empty';
+        statusEl.classList.remove('is-attached');
+      }
+    });
+
+    if (els.promptLabel2) {
+      els.promptLabel2.textContent =
+        attachedCount === 0
+          ? 'Generated prompt (0 job ads attached)'
+          : `Generated prompt (${attachedCount} job ad${attachedCount === 1 ? '' : 's'} attached \u2014 full text copied)`;
+    }
+  }
+
+  function renderPromptPreviewsFromLiveInputs() {
+    const engine = getSharedEngine();
+    if (!engine.renderStagePrompt) return;
+    const liveSnapshot = getLiveSessionSnapshot();
+    const showFullAds = Boolean(els.optFullAdsPreview?.checked);
+
     for (let id = 1; id <= 4; id += 1) {
       const pre = document.getElementById(`prompt-preview-${id}`);
       const box = document.querySelector(`[data-prompt-box="${id}"]`);
       const toggleBtn = document.querySelector(`[data-toggle-expand="${id}"]`);
-      const item = state.prompts[id];
-      if (!pre || !item) continue;
+      if (!pre) continue;
 
-      pre.textContent = item.previewText || item.promptText || '';
+      const options = {
+        includeCvInline: true,
+        compactAdsPreview: id === 2 ? !showFullAds : false,
+        attachCvInStage2: Boolean(els.optAttachCv2?.checked),
+        attachCvInStage3: Boolean(els.optAttachCv3?.checked),
+        attachCvInStage4: Boolean(els.optAttachCv4?.checked),
+      };
+
+      const rendered = engine.renderStagePrompt(id, liveSnapshot, options);
+      state.prompts[id] = state.prompts[id] || {};
+      state.prompts[id].previewText = rendered.promptText;
+      state.prompts[id].promptText = engine.renderStagePrompt(id, liveSnapshot, {
+        ...options,
+        compactAdsPreview: false,
+      }).promptText;
+
+      pre.textContent = rendered.promptText;
       if (box && toggleBtn) {
         box.classList.remove('is-collapsed');
         const needsCollapse = pre.scrollHeight > 260;
@@ -363,6 +417,12 @@
         }
       }
     }
+
+    updateAdStatuses();
+  }
+
+  function renderPromptPreviews() {
+    renderPromptPreviewsFromLiveInputs();
   }
 
   function renderPiiStatus(report) {
@@ -841,10 +901,27 @@
   }
 
   function bindEvents() {
-    els.roleInput.addEventListener('input', () => scheduleSessionPatch(250));
-    els.germanSelect.addEventListener('change', () => scheduleSessionPatch(100));
+    els.roleInput.addEventListener('input', () => {
+      renderPromptPreviewsFromLiveInputs();
+      scheduleSessionPatch(250);
+    });
+    els.germanSelect.addEventListener('change', () => {
+      renderPromptPreviewsFromLiveInputs();
+      scheduleSessionPatch(100);
+    });
+    els.cvInput.addEventListener('input', () => {
+      renderPromptPreviewsFromLiveInputs();
+    });
     els.adInputs.forEach((input) => {
-      input.addEventListener('input', () => scheduleSessionPatch(300));
+      input.addEventListener('input', () => {
+        renderPromptPreviewsFromLiveInputs();
+        scheduleSessionPatch(250);
+      });
+    });
+    [els.optAttachCv2, els.optAttachCv3, els.optAttachCv4, els.optFullAdsPreview].forEach((el) => {
+      if (el) {
+        el.addEventListener('change', () => renderPromptPreviewsFromLiveInputs());
+      }
     });
 
     if (els.setupToggleBtn && els.setupBody) {
@@ -897,8 +974,37 @@
         const stageId = Number(btn.dataset.copyStage);
         const engine = getSharedEngine();
         const liveSnapshot = getLiveSessionSnapshot();
+        const attachedAdsCount = (liveSnapshot.jobAds || []).filter(
+          (a) => String(a || '').trim().length > 0
+        ).length;
+
+        if (stageId === 2 && attachedAdsCount === 0) {
+          showStageFeedback(
+            2,
+            'Paste at least 1 German job posting above before copying Stage 2.',
+            true
+          );
+          if (els.adInputs[0]) els.adInputs[0].focus();
+          return;
+        }
+
+        const attachCv =
+          stageId === 2
+            ? Boolean(els.optAttachCv2?.checked)
+            : stageId === 3
+              ? Boolean(els.optAttachCv3?.checked)
+              : stageId === 4
+                ? Boolean(els.optAttachCv4?.checked)
+                : true;
+
         const promptText = engine.renderStagePrompt
-          ? engine.renderStagePrompt(stageId, liveSnapshot, { includeCvInline: true }).promptText
+          ? engine.renderStagePrompt(stageId, liveSnapshot, {
+              includeCvInline: true,
+              compactAdsPreview: false,
+              attachCvInStage2: attachCv,
+              attachCvInStage3: attachCv,
+              attachCvInStage4: attachCv,
+            }).promptText
           : state.prompts[stageId]?.promptText || '';
 
         // Perform clipboard write synchronously before any async storage/API call so user-gesture stays valid.
@@ -907,13 +1013,21 @@
         if (copyAttempted) {
           btn.textContent = 'Copied \u2713';
           btn.classList.add('is-copied');
-          showStageFeedback(stageId, `Stage ${stageId} prompt copied to clipboard.`);
+          const detail =
+            stageId === 2
+              ? `Copied Stage 2 prompt with ${attachedAdsCount} job ad${attachedAdsCount === 1 ? '' : 's'}${attachCv ? ' + CV' : ''} (${promptText.length.toLocaleString()} chars).`
+              : `Copied Stage ${stageId} prompt (${promptText.length.toLocaleString()} chars).`;
+          showStageFeedback(stageId, detail);
           setTimeout(() => {
             btn.textContent = prev;
             btn.classList.remove('is-copied');
           }, 1800);
         } else {
-          showStageFeedback(stageId, 'Clipboard blocked by browser — select and copy text from the prompt box above.', true);
+          showStageFeedback(
+            stageId,
+            'Clipboard blocked by browser — enable "Show full job ad text in preview" and copy directly from the box above.',
+            true
+          );
         }
 
         await patchSessionFromInputs(false);

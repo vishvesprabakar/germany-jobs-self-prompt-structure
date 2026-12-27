@@ -264,22 +264,42 @@
 
           <div class="job-ads-grid">
             <div class="field-group">
-              <label for="ad-input-1">Job posting 1</label>
+              <div class="field-label-row">
+                <label for="ad-input-1">Job posting 1</label>
+                <span id="ad-status-1" class="ad-status">Empty</span>
+              </div>
               <textarea id="ad-input-1" class="ad-input" data-ad-index="0" rows="3" placeholder="Paste job title and requirements from StepStone, LinkedIn DE, or XING..."></textarea>
             </div>
             <div class="field-group">
-              <label for="ad-input-2">Job posting 2 (optional)</label>
+              <div class="field-label-row">
+                <label for="ad-input-2">Job posting 2 (optional)</label>
+                <span id="ad-status-2" class="ad-status">Empty</span>
+              </div>
               <textarea id="ad-input-2" class="ad-input" data-ad-index="1" rows="3" placeholder="Paste a second German posting for stronger keyword overlap..."></textarea>
             </div>
             <div class="field-group">
-              <label for="ad-input-3">Job posting 3 (optional)</label>
+              <div class="field-label-row">
+                <label for="ad-input-3">Job posting 3 (optional)</label>
+                <span id="ad-status-3" class="ad-status">Empty</span>
+              </div>
               <textarea id="ad-input-3" class="ad-input" data-ad-index="2" rows="3" placeholder="Paste a third posting if comparing title variants..."></textarea>
             </div>
           </div>
 
+          <div class="prompt-options-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-attach-cv-2" />
+              <span>Attach my scrubbed CV in copied prompt (useful if starting a new chat)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-full-ads-preview" />
+              <span>Show full job ad text in preview</span>
+            </label>
+          </div>
+
           <div class="prompt-container">
             <div class="prompt-toolbar">
-              <span class="prompt-label">Generated prompt</span>
+              <span id="prompt-label-2" class="prompt-label">Generated prompt (0 job ads attached)</span>
               <button type="button" class="btn-text btn-expand" data-toggle-expand="2" hidden>Show full prompt</button>
             </div>
             <div class="prompt-box" data-prompt-box="2">
@@ -327,6 +347,13 @@
               Keep metrics factual: only enter real numbers or defensible estimates prefixed with &ldquo;approx.&rdquo;
               or &ldquo;over&rdquo;.
             </p>
+          </div>
+
+          <div class="prompt-options-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-attach-cv-3" />
+              <span>Attach my scrubbed CV in copied prompt (useful if starting a new chat)</span>
+            </label>
           </div>
 
           <div class="prompt-container">
@@ -384,6 +411,13 @@
               Verify your CV against 10 German hiring standards—length, reverse chronology, MM/YYYY dates, CEFR language
               levels, privacy rules, and single-column PDF readiness.
             </p>
+          </div>
+
+          <div class="prompt-options-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-attach-cv-4" />
+              <span>Attach my scrubbed CV in copied prompt (useful if starting a new chat)</span>
+            </label>
           </div>
 
           <div class="prompt-container">
