@@ -32,8 +32,9 @@ test('full backend HTTP workflow: health, site-meta, session CRUD, sanitize, 4-s
     assert.equal(metaRes.status, 200);
     const meta = await metaRes.json();
     assert.equal(meta.siteName, 'Germany Jobs Self Prompt Structure');
-    assert.ok(meta.officialSiteUrl.startsWith('https://'));
-    assert.ok(meta.copyrightPolicy.license);
+    assert.equal(meta.openSource, true);
+    assert.equal(meta.freeToUse, true);
+    assert.equal(meta.copyrightPolicy.license, 'MIT License');
 
     const createRes = await fetch(`${baseUrl}/api/sessions`, {
       method: 'POST',

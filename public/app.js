@@ -4,19 +4,14 @@
 
   const DEFAULT_SITE_META = {
     siteName: 'Germany Jobs Self Prompt Structure',
-    ownerName: 'Vishves Prabakar',
-    officialSiteUrl: 'https://github.com/vishvesprabakar',
-    registrationAddress:
-      'Operator Imprint: Independent Open-Source Release (Set OWNER_REGISTRATION_ADDRESS in .env for server hosting)',
-    whatsappConfigured: false,
-    whatsappDisplay: 'Not configured',
-    whatsappUrl: null,
+    openSource: true,
+    freeToUse: true,
     copyrightPolicy: {
-      holder: 'Vishves Prabakar',
+      holder: 'Germany Jobs Self Prompt Structure Contributors',
       year: '2026',
       license: 'MIT License',
       statement:
-        'All UI architecture, custom SVG branding, prompt templates, and backend/browser engine code in Germany Jobs Self Prompt Structure are independently authored original works.',
+        'Germany Jobs Self Prompt Structure is a free, open-source community project. All UI architecture, custom SVG branding, prompt templates, and diagnostic engine code are independently authored works released under the MIT License without third-party trademarks or personal branding.',
     },
   };
 
@@ -66,10 +61,7 @@
     backendStatusText: document.getElementById('backend-status-text'),
     siteBrandTitle: document.getElementById('site-brand-title'),
     footerSiteName: document.getElementById('footer-site-name'),
-    footerOfficialSite: document.getElementById('footer-official-site'),
-    footerWhatsappLink: document.getElementById('footer-whatsapp-link'),
     footerCopyrightLine: document.getElementById('footer-copyright-line'),
-    footerRegistrationAddress: document.getElementById('footer-registration-address'),
     policyModal: document.getElementById('policy-modal'),
     policyModalTitle: document.getElementById('policy-modal-title'),
     policyModalBody: document.getElementById('policy-modal-body'),
@@ -205,30 +197,9 @@
     if (els.footerSiteName && meta.siteName) {
       els.footerSiteName.textContent = meta.siteName;
     }
-    if (els.footerOfficialSite && meta.officialSiteUrl) {
-      els.footerOfficialSite.href = meta.officialSiteUrl;
-      els.footerOfficialSite.textContent = `Official Owner Site (${meta.ownerName}) \u2197`;
-    }
-    if (els.footerRegistrationAddress && meta.registrationAddress) {
-      els.footerRegistrationAddress.textContent = meta.registrationAddress;
-    }
     if (els.footerCopyrightLine && meta.copyrightPolicy) {
       const cp = meta.copyrightPolicy;
-      els.footerCopyrightLine.textContent = `\u00a9 ${cp.year} ${meta.siteName} \u00b7 ${cp.holder} \u00b7 ${cp.license}`;
-    }
-    if (els.footerWhatsappLink) {
-      if (meta.whatsappConfigured && meta.whatsappUrl) {
-        els.footerWhatsappLink.href = meta.whatsappUrl;
-        els.footerWhatsappLink.target = '_blank';
-        els.footerWhatsappLink.rel = 'noopener noreferrer';
-        els.footerWhatsappLink.removeAttribute('data-open-policy');
-        els.footerWhatsappLink.textContent = `WhatsApp (${meta.whatsappDisplay}) \u2197`;
-      } else {
-        els.footerWhatsappLink.href = '#whatsapp-config';
-        els.footerWhatsappLink.removeAttribute('target');
-        els.footerWhatsappLink.dataset.openPolicy = 'contact';
-        els.footerWhatsappLink.textContent = 'WhatsApp Contact (Configure)';
-      }
+      els.footerCopyrightLine.textContent = `\u00a9 ${cp.year} ${cp.holder} \u00b7 Open Source (${cp.license})`;
     }
   }
 
@@ -249,42 +220,30 @@
     if (!els.policyModal) return;
     const meta = state.siteMeta || DEFAULT_SITE_META;
     const siteName = meta.siteName || 'Germany Jobs Self Prompt Structure';
-    const ownerName = meta.ownerName || 'Vishves Prabakar';
     const cp = meta.copyrightPolicy || DEFAULT_SITE_META.copyrightPolicy;
 
-    let title = 'Copyright Policy';
+    let title = 'Open-Source License & Copyright Policy';
     const paragraphs = [];
 
     if (kind === 'copyright') {
-      title = 'Copyright & Original Authorship Policy';
+      title = 'Open-Source License & Copyright Policy';
       paragraphs.push(
-        `Copyright \u00a9 ${cp.year || '2026'} ${cp.holder || ownerName}. Released under the ${cp.license || 'MIT License'}.`,
-        cp.statement ||
-          `All UI code, original SVG branding, 4-stage prompt templates, and backend logic in ${siteName} are independently written works.`,
-        `No third-party consultancy names, logos, proprietary copy, registration IDs, or phone numbers are included. Reuse and modification are permitted under the terms of the MIT License.`
+        `Copyright \u00a9 ${cp.year || '2026'} ${cp.holder || 'Germany Jobs Self Prompt Structure Contributors'}. Free and open-source under the ${cp.license || 'MIT License'}.`,
+        cp.statement || DEFAULT_SITE_META.copyrightPolicy.statement,
+        `Anyone is free to use, copy, modify, publish, distribute, and self-host this project for personal or community purposes under the terms of the MIT License.`
       );
     } else if (kind === 'privacy') {
       title = 'Privacy & PII Redaction Policy';
       paragraphs.push(
         `${siteName} runs a privacy-first PII redactor before saving CV text: email addresses, phone numbers, street/PLZ addresses, dates of birth, and ID numbers are automatically stripped.`,
-        `This application runs without third-party advertising cookies or analytics scripts. Session state is stored in your local browser storage (on GitHub Pages) or your local Node.js/SQLite server.`,
-        `If you run the Node.js server with GEMINI_API_KEY configured, prompts are sent directly from your server to the Google Gemini API; otherwise, all 4 stages execute locally via the built-in heuristic engine.`
+        `This open-source application runs without third-party advertising cookies or analytics scripts. Session state is stored in your local browser storage (on static hosting) or your local Node.js/SQLite server.`,
+        `If you self-host the Node.js server with GEMINI_API_KEY configured, prompts are sent directly from your server to the Google Gemini API; otherwise, all 4 stages execute locally via the built-in heuristic engine.`
       );
     } else if (kind === 'terms') {
       title = 'Terms of Use';
       paragraphs.push(
-        `${siteName} is an educational and self-guided CV structuring workbench. It provides diagnostic heuristics and prompt templates tailored to German job-market norms.`,
-        `It does not provide legal, immigration, or recruitment guarantees. You remain solely responsible for verifying that every date, skill, certification, and CEFR language rating on your final CV is truthful.`
-      );
-    } else if (kind === 'contact') {
-      title = 'Owner Contact & WhatsApp Configuration';
-      paragraphs.push(
-        `Operator: ${ownerName}`,
-        `Official Owner Site: ${meta.officialSiteUrl || 'https://github.com/vishvesprabakar'}`,
-        `Registration Imprint: ${meta.registrationAddress || DEFAULT_SITE_META.registrationAddress}`,
-        meta.whatsappConfigured
-          ? `WhatsApp Contact: ${meta.whatsappDisplay}`
-          : `To activate your own direct WhatsApp link in the footer, set OWNER_WHATSAPP_NUMBER (country code + digits, e.g. 491700000000) in your server .env file and run the Node backend.`
+        `${siteName} is a free, open-source educational and self-guided CV structuring workbench providing diagnostic heuristics and prompt templates tailored to German job-market norms.`,
+        `Provided "as is" under the MIT License without warranty. It does not offer legal, immigration, or recruitment guarantees; verify every date, skill, certification, and CEFR language rating truthfully.`
       );
     }
 

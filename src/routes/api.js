@@ -28,21 +28,14 @@ function createApiRouter({ db, config }) {
     const branding = config.branding || {};
     res.json({
       siteName: branding.siteName || 'Germany Jobs Self Prompt Structure',
-      ownerName: branding.ownerName || 'Vishves Prabakar',
-      officialSiteUrl: branding.officialSiteUrl || 'https://github.com/vishvesprabakar',
-      registrationAddress:
-        branding.registrationAddress ||
-        'Operator Imprint: Independent Open-Source Release (Set OWNER_REGISTRATION_ADDRESS in .env)',
-      whatsappConfigured: Boolean(branding.whatsappConfigured),
-      whatsappDisplay:
-        branding.whatsappDisplay || 'Not configured (set OWNER_WHATSAPP_NUMBER in .env)',
-      whatsappUrl: branding.whatsappUrl || null,
+      openSource: true,
+      freeToUse: true,
       copyrightPolicy: {
-        holder: branding.copyrightHolder || 'Vishves Prabakar',
+        holder: branding.copyrightHolder || 'Germany Jobs Self Prompt Structure Contributors',
         year: branding.copyrightYear || '2026',
         license: branding.license || 'MIT License',
         statement:
-          'All UI architecture, custom SVG branding, prompt templates, and backend code in Germany Jobs Self Prompt Structure are independently authored original works. No third-party trademarks, proprietary text, or copyrighted assets are reproduced.',
+          'Germany Jobs Self Prompt Structure is a free, open-source community project. All UI architecture, custom SVG branding, 4-stage prompt templates, and diagnostic engine code are original works released under the MIT License without third-party trademarks or personal branding.',
       },
     });
   });
